@@ -3,10 +3,11 @@ import sqlite3
 from functools import wraps
 
 import main.debug as debug
+from main.config import DB_PATH
 
 _con = None
 
-def create_connection(db_file='test.db'):
+def create_connection(db_file=DB_PATH):
     global _con
     if _con is None:
         _con = sqlite3.connect(db_file)
