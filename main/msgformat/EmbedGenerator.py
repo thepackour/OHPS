@@ -1,8 +1,11 @@
 import discord
 import datetime
 
-from main.calc import minEXP
+import numpy
+
+import main.calc as calc
 import main.db as db
+from main.calc import EXPtoLevel
 from main.db.QuestDataConstructor import *
 from main.msgformat.variables import *
 import main.debug as debug
@@ -13,7 +16,7 @@ class InvalidQuestType(Exception):
         return "Invalid quest type"
 
 
-def profile_embed(type: str, user: dict):
+async def profile_embed(type: str, user: dict):
     if type == 'level':
         embed = discord.Embed(
             title="유저 프로필ㅣUser Profile",
@@ -28,7 +31,7 @@ def profile_embed(type: str, user: dict):
         )
         embed.add_field(
             name="레벨ㅣLevel",
-            value=user['level'],
+            value=int(calc.EXPtoLevel(user['exp'])),
             inline=False
         )
         embed.add_field(
@@ -38,11 +41,15 @@ def profile_embed(type: str, user: dict):
         )
         embed.add_field(
             name="다음 레벨까지 남은 경험치ㅣEXP left until next level",
-            value=minEXP(user['level'] + 1)-user['exp'],
+            value=int(numpy.subtract(calc.minEXP(calc.EXPtoLevel(user['exp']) + 1), user['exp'])),
             inline=False
         )
         return embed
     elif type == 'quest': # datebase 사용
+        level_list = []
+        level_clear_list = []
+        quest_list = []
+        quest_clear_list = []
         try:
             level_clear_list = db.find_level_clears(user['id'])
             quest_clear_list = db.find_quest_clears(user['id'])
@@ -192,7 +199,7 @@ def profile_embed(type: str, user: dict):
         )
         embed.add_field(
             name="레벨ㅣLevel",
-            value=user['level'],
+            value=int(calc.EXPtoLevel(['level'])),
             inline=False
         )
         embed.add_field(
@@ -202,12 +209,12 @@ def profile_embed(type: str, user: dict):
         )
         embed.add_field(
             name="다음 레벨까지 남은 경험치ㅣEXP left until next level",
-            value=minEXP(user['level'] + 1) - user['exp'],
+            value=int(numpy.subtract(calc.minEXP(calc.EXPtoLevel(user['exp']) + 1), user['exp'])),
             inline=False
         )
         embed.add_field(
             name="레벨ㅣLevel",
-            value=user['level'],
+            value=int(calc.EXPtoLevel(user['exp'])),
             inline=False
         )
         embed.add_field(
@@ -244,7 +251,7 @@ def profile_embed(type: str, user: dict):
     return None
 
 
-def quest_embed(quest): # database 사용
+async def quest_embed(quest): # database 사용
     if type(quest) is dict:
         if quest['type'] == 0:
             data = quest_data_constructor(quest)
@@ -327,7 +334,7 @@ def quest_embed(quest): # database 사용
                 inline=False
             )
             embed.add_field(
-                name="레벨ㅣLevel",
+                name= "레벨ㅣLevels" if len(data['level'].split("\n")) == 1 else "레벨ㅣLevel",
                 value=data['level'],
                 inline=False
             )
@@ -385,17 +392,19 @@ def quest_embed(quest): # database 사용
     return embed
 
 
-def leaderboard_embed():
+async def leaderboard_embed():
     samples = db.get_all_users()
     rank_s = ""
     username_s = ""
+    # exp_s = ""
     level_s = ""
 
     for i, user in enumerate(samples, start=1):
         if i > 20: break;
         rank_s += f"#{i}\n"
         username_s += f"{user['username']}\n"
-        level_s += f"{user['level']}\n"
+        # exp_s += f"{user['exp']}\n"
+        level_s += f"{int(calc.EXPtoLevel(user['exp']))}\n"
 
     embed = discord.Embed(
         title="레벨 랭킹ㅣLevel Leaderboard",
@@ -416,4 +425,118 @@ def leaderboard_embed():
         value=level_s,
         inline=True
     )
+    return embed
+
+
+async def notice_embed(entry: dict):
+    try:
+        if entry['type'] == 'level clear':
+            q = db.find_quest_by_id(entry['quest_id'])
+            embed = discord.Embed(
+                title='레벨 클리어ㅣLevel Clear',
+                description=f'Submitted on {entry['submitted_at']}',
+                color=stars_colour_list[q['stars']]
+            )
+            embed.add_field(
+                name="플레이어 이름ㅣPlayer name",
+                value=db.find_user(entry['user_id'])['name'],
+                inline=True
+            )
+            exp_s = f"{entry['exp_before']} EXP → {entry['exp_after']} EXP (+{entry['exp_after'] - entry['exp_before']})"
+            if EXPtoLevel(entry['exp_after']) > EXPtoLevel(entry['exp_before']):
+                exp_s += f"\n{EXPtoLevel(entry['exp_before'])} Level → {EXPtoLevel(entry['exp_after'])} Level"
+            embed.add_field(
+                name="경험치 & 레벨ㅣEXP & Level",
+                value=exp_s,
+                inline=True
+            )
+            embed.add_field(
+                name="퀘스트 이름ㅣQuest name",
+                value=q['name'],
+                inline=True
+            )
+            played_level = db.find_level(entry['quest_id'])
+            embed.add_field(
+                name="플레이한 레벨ㅣPlayed level",
+                value=msgformat.level_str(played_level),
+                inline=True
+            )
+
+        elif entry['type'] == 'quest clear':
+            q = db.find_quest_by_id(entry['quest_id'])
+            embed = discord.Embed(
+                title='퀘스트 클리어ㅣQuest Clear',
+                description=f'Submitted on {entry['submitted_at']}',
+                color=stars_colour_list[q['stars']]
+            )
+            embed.add_field(
+                name="플레이어 이름ㅣPlayer name",
+                value=db.find_user(entry['user_id'])['name'],
+                inline=True
+            )
+            exp_s = f"{entry['exp_before']} EXP → {entry['exp_after']} EXP (+{entry['exp_after'] - entry['exp_before']})"
+            if EXPtoLevel(entry['exp_after']) > EXPtoLevel(entry['exp_before']):
+                exp_s += f"\n{EXPtoLevel(entry['exp_before'])} Level → {EXPtoLevel(entry['exp_after'])} Level"
+            embed.add_field(
+                name="경험치 & 레벨ㅣEXP & Level",
+                value=exp_s,
+                inline=True
+            )
+            embed.add_field(
+                name="퀘스트 이름ㅣQuest name",
+                value=q['name'],
+                inline=True
+            )
+
+        elif entry['type'] == 'challenge clear':
+            t = tier_list[int(entry['level'].split('-')[0])]
+            try: l = db.get_challenge_levels()
+            except Exception as e: debug.log("Failed to get challenge_levels.json", e=e)
+            else:
+                embed = discord.Embed(
+                    title='챌린지 클리어ㅣChallenge Clear',
+                    description=f'Submitted on {entry['submitted_at']}',
+                    color=t['color']
+                )
+                embed.add_field(
+                    name="플레이어 이름ㅣPlayer name",
+                    value=db.find_user({'id': entry['user_id']})['username'],
+                    inline=True
+                )
+                embed.add_field(
+                    name="챌린지 티어ㅣChallenge Tier",
+                    value=t['name'],
+                    inline=True
+                )
+                embed.add_field(
+                    name="플레이한 레벨ㅣPlayed level",
+                    value=msgformat.level_str(l[entry['level']]),
+                    inline=True
+                )
+
+        elif entry['type'] == 'tear up':
+            t_after = tier_list[int(entry['level'].split('-')[0])]
+            t_before = tier_list[int(entry['level'].split('-')[0]) + 1]
+            embed = discord.Embed(
+                title='티어 승급ㅣTier Elevation',
+                description=f'Submitted on {entry['submitted_at']}',
+                color=t_after['color']
+            )
+            embed.add_field(
+                name="플레이어 이름ㅣPlayer name",
+                value=db.find_user(entry['user_id'])['name'],
+                inline=True
+            )
+            embed.add_field(
+                name="티어ㅣTier",
+                value=f"{t_before} → **{t_after}**",
+                inline=True
+            )
+
+        else: embed = None
+    except Exception as e:
+        debug.log("Failed to generate notice_embed", embed, e)
+    else:
+        debug.log("Successfully generated notice_embed", embed)
+
     return embed

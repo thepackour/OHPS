@@ -1,7 +1,9 @@
+import json
+
 import gspread
 import discord
 from discord import app_commands
-from discord.ext import commands
+from discord.ext import commands, tasks
 import numpy
 import datetime
 import os
@@ -15,22 +17,33 @@ import main.debug as debug
 
 load_dotenv()
 token = os.getenv("OHPS_TOKEN")
-BASE_DIR = os.path.dirname(os.path.abspath(__file__))  # 현재 파일 위치
-json_path = os.path.join(BASE_DIR, 'credentials', 'service_account.json')
-gc = gspread.service_account(filename=json_path)
-DB = gc.open("OHPS Server DB")
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+# json_path = os.path.join(BASE_DIR, 'credentials', 'service_account.json')
+# gc = gspread.service_account(filename=json_path)
+# DB = gc.open("OHPS Server DB")
 
-sheet1 = "User_Profile"
-sheet2 = "Quest_List"
-sht1 = "퀘스트ㅣQuest"
-sheet3 = "Quest_List_Details"
-sheet4 = "Event_Quest"
+# sheet1 = "User_Profile"
+# sheet2 = "Quest_List"
+# sht1 = "퀘스트ㅣQuest"
+# sheet3 = "Quest_List_Details"
+# sheet4 = "Event_Quest"
 
 intents = discord.Intents.default()
 intents.message_content = True
 
 bot = commands.Bot(command_prefix="o!",intents=intents)
 bot.help_command = None
+
+# channel = bot.get_channel(int(os.getenv("CHANNEL")))
+channel = None
+server = None
+
+tier_id_list = (0,
+                int(os.getenv("ALPHA_TIER")),
+                int(os.getenv("BETA_TIER")),
+                int(os.getenv("GAMMA_TIER")),
+                int(os.getenv("DELTA_TIER"))
+                )
 
 
 class WrongInput(Exception):
@@ -48,6 +61,10 @@ async def on_ready():
         print(f"Synced {len(synced)} command(s)\n")
         await bot.change_presence(activity=discord.CustomActivity(type=discord.ActivityType.custom,
                                                                   name='under development'))
+        global channel, server
+        channel = bot.get_channel(int(os.getenv("TEST_CHANNEL")))
+        server = bot.get_guild(int(os.getenv("OHPS_SERVER_ID")))
+        complete_task_queue.start()
         # f'Running {len(synced)} commands with one hand'
     except Exception as e:
         print(e)
@@ -69,6 +86,13 @@ async def on_member_join(member):
     print(f"[{timestamp()} | New User] {member.name} ({member.id})\n")
 
 
+@bot.event
+async def on_user_update(member: discord.Member, before: discord.Member, after: discord.Member):
+    if before.name != after.name:
+        db.update_username(member.id, after.name)
+        print(f"[{timestamp()} | Username Update] {before.name} -> {after.name} ({member.id})\n")
+
+
 @bot.tree.command(name="ping", description="현재 봇의 응답속도를 보여줍니다ㅣShows the current latency of the bot")
 async def ping(interaction: discord.Interaction):
     await interaction.response.send_message(f"Pong! `{bot.latency}ms`")
@@ -77,7 +101,7 @@ async def ping(interaction: discord.Interaction):
 @bot.tree.command(name="rank", description="서버 내 레벨 순위를 보여줍니다ㅣShows the level leaderboard in the server")
 async def rank(interaction: discord.Interaction):
     await interaction.response.defer()
-    embed = msgformat.leaderboard_embed()
+    embed = await msgformat.leaderboard_embed()
     if embed is None:
         await interaction.followup.send("오류가 발생했습니다. 다시 시도해주세요.\n"
                                         "An error occurred. Plase try again.")
@@ -142,7 +166,7 @@ async def myprofile(interaction: discord.Interaction, range: str):
         user['image_url'] = interaction.user.avatar.url
 
         if range in ["level", "quest", "play", "all"]:
-            embed = msgformat.profile_embed(range, user)
+            embed = await msgformat.profile_embed(range, user)
             await interaction.followup.send(embed=embed)
         else: raise WrongInput()
 
@@ -163,20 +187,25 @@ async def myprofile(interaction: discord.Interaction, range: str):
 @app_commands.describe(level="검색하고 싶은 레벨ㅣThe level you want to know about")
 async def level(interaction: discord.Interaction, level: int):
     await interaction.response.defer()
-    user = DB.worksheet(sheet1).find(str(interaction.user.id), in_column=1)
-    if user is None:
-        await interaction.followup.send("아직 등록되지 않았습니다. `/register`로 등록해주세요!\nYou are not registered in the server. `/register` to register!")
-    elif level <= 0:
+    if level <= 0:
         await interaction.followup.send("잘못된 입력입니다. 다시 시도해주세요.\nWrong input. Please try again.")
     else:
-        calc_exp = calc.minEXP(level)
-        difference = numpy.subtract(calc_exp, user['exp'])
-        if difference >= 0:
-            await interaction.followup.send(f"**{level} 레벨** 달성에 필요한 총 경험치는 **{calc_exp} EXP**, 현재 경험치보다 **{difference}**만큼 높습니다.\n"
-                                            f"The total EXP to reach **{level} level** is **{calc_exp} EXP**, **{difference}** higher than your current EXP.")
-        else:
-            await interaction.followup.send(f"**{level} 레벨** 달성에 필요한 총 경험치는 **{calc_exp} EXP**, 현재 경험치보다 **{-1*difference}**만큼 낮습니다.\n"
-                                            f"The total EXP to reach **{level} level** is **{calc_exp} EXP**, **{-1*difference}** lower than your current EXP.")
+        try:
+            user = db.find_user({'id': str(interaction.user.id)})
+            calc_exp = int(calc.minEXP(calc.EXPtoLevel(user['exp']) + 1))
+            difference = int(numpy.subtract(calc_exp, user['exp']))
+            if difference >= 0:
+                await interaction.followup.send(f"**{level} 레벨** 달성에 필요한 총 경험치는 **{calc_exp} EXP**, 현재 경험치보다 **{difference}**만큼 높습니다.\n"
+                                                f"The total EXP to reach **{level} level** is **{calc_exp} EXP**, **{difference}** higher than your current EXP.")
+            else:
+                await interaction.followup.send(f"**{level} 레벨** 달성에 필요한 총 경험치는 **{calc_exp} EXP**, 현재 경험치보다 **{-1*difference}**만큼 낮습니다.\n"
+                                                f"The total EXP to reach **{level} level** is **{calc_exp} EXP**, **{-1*difference}** lower than your current EXP.")
+        except db.NoSuchUser:
+            await interaction.followup.send("아직 등록되지 않았습니다. `/register`로 등록해주세요!\nYou are not registered in the server. `/register` to register!")
+        except Exception as e:
+            debug.log("Exception occurred (not NoSuchUser)", e=e)
+            await interaction.followup.send("오류가 발생했습니다. 다시 시도해주세요.\n"
+                                            "An error occurred. Please try again.")
 
 
 @bot.tree.command(name="quest", description="퀘스트 정보를 보여줍니다ㅣShows the info of Quest")
@@ -194,7 +223,7 @@ async def quest(interaction: discord.Interaction, quest: str):
         await interaction.followup.send("퀘스트를 찾을 수 없습니다. 다시 시도해주세요.\nCan't find the quest. Please try again.")
     elif type(query) is int:
         try:
-            embed = msgformat.quest_embed(query)
+            embed = await msgformat.quest_embed(query)
             await interaction.followup.send(embed=embed)
         except db.NoSuchDifficulty or db.NoSuchQuest:
             await interaction.followup.send("1부터 5 사이의 값만 입력해주세요.\n"
@@ -210,7 +239,7 @@ async def quest(interaction: discord.Interaction, quest: str):
                 event_quest_info = db.get_event_info()
                 if event_quest_info['open']:
                     quest['json'] = event_quest_info
-                    embed = msgformat.quest_embed(quest)
+                    embed = await msgformat.quest_embed(quest)
                     await interaction.followup.send(embed=embed)
                 else:
                     await interaction.followup.send(
@@ -218,7 +247,7 @@ async def quest(interaction: discord.Interaction, quest: str):
                         "Requested quest cannot be tried currently.")
 
             else:
-                embed = msgformat.quest_embed(quest)
+                embed = await msgformat.quest_embed(quest)
                 await interaction.followup.send(embed=embed)
         except Exception as e:
             debug.log("Exception while generating quest_embed", e=e)
@@ -243,10 +272,9 @@ async def event_quest(interaction: discord.Interaction):
             quest_dict = db.find_quest_by_id(event_quest_info['quest']['quest_id'])
             quest_dict['json'] = event_quest_info
             try:
-                event_embed = msgformat.quest_embed(quest_dict)
+                event_embed = await msgformat.quest_embed(quest_dict)
                 await interaction.response.send_message(embed=event_embed)
             except Exception as e:
-                print(e)
                 debug.log("Exception while generating event_quest_embed", e=e)
                 await interaction.followup.send("오류가 발생했습니다. 다시 시도해주세요.\n"
                                                 "An error occurred. Plase try again.")
@@ -265,4 +293,34 @@ async def form(interaction: discord.Interaction):
                                             '## 티어 승급 영상 제출 폼ㅣTier Elevation Video Submission Form\n'
                                             '- [여기를 클릭하세요!ㅣClick Here!](<https://forms.gle/B1twVnyvKMU24z5c9>)\n')
 
-bot.run(token)
+
+@tasks.loop(seconds=10)
+async def complete_task_queue():
+    task_queue_path = os.path.join(BASE_DIR, 'db', 'json', 'task_queue.json')
+    with open(task_queue_path, 'r', encoding='utf-8') as f:
+        task_queue = json.load(f)
+    failed_list = []
+    while task_queue:
+        task = task_queue.pop(0)
+        try:
+            user_id = task['user_id']
+            embed = await msgformat.notice_embed(task)
+            m = server.get_member(user_id)
+            if embed is not None:
+                await channel.send(m)
+                await channel.send(embed=embed)
+                debug.log("Successfully complete a task", task)
+            else:
+                debug.log("Failed to complete a task (embed is None)", task)
+                failed_list.append(task)
+        except Exception as e:
+            debug.log("Failed to complete a task", task, e)
+            failed_list.append(task)
+
+    task_queue.extend(failed_list)
+    with open(task_queue_path, 'w', encoding='utf-8') as f:
+        json.dump(task_queue, f, ensure_ascii=False, indent=2)
+
+
+if __name__ == "__main__":
+    bot.run(token)

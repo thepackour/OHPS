@@ -1,7 +1,11 @@
+import json
+import os
+
 from main.db.ConnFactory import with_connection
 from main.db import NoSuchUser, NoSuchLevel
 from main.msgformat.variables import requirement_list
 import main.debug as debug
+import main.msgformat as msgformat
 
 
 number_of_collab_parts = {
@@ -28,15 +32,6 @@ def _part_parse(part: str):
     return tuple(part.split('-'))
 
 
-def _str_constructor(level: dict):
-    s = ""
-    if level['artist']: s += f"{level['artist']} - "
-    s += f"{level['song']} "
-    if level['creator']: s += f"(by {level['creator']}) "
-    s += f"({level['exp']} EXP) \n"
-    return s
-
-
 @with_connection
 def quest_data_constructor(cursor, quest: dict):
     stars = quest['stars']
@@ -54,7 +49,7 @@ def quest_data_constructor(cursor, quest: dict):
     latest_s = ""
     for i, level in enumerate(level_list, start=1):
         level_s += f"**Level #{i}** \n"
-        level_s += _str_constructor(level)
+        level_s += msgformat.level_str(level)
 
         cursor.execute('''
         SELECT * FROM level_clears 
@@ -166,7 +161,6 @@ def collab_quest_data_constructor(cursor, quest: dict):
     }
 
 
-### EVENT QUEST SETTING ###
 @with_connection
 def event_quest_data_constructor(cursor, quest: dict):
     quest_info = quest['json']['quest']
@@ -186,7 +180,7 @@ def event_quest_data_constructor(cursor, quest: dict):
     for i, level in level_list.items():
         level_id_list.append(level['level_id'])
         level_s += f"**Level #{i}** \n"
-        level_s += _str_constructor(level)
+        level_s += msgformat.level_str(level)
 
         cursor.execute('''
             SELECT * FROM level_clears 

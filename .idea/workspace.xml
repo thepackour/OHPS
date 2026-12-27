@@ -4,9 +4,32 @@
     <option name="autoReloadType" value="SELECTIVE" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="f661941e-70c4-4bf7-bb2d-43d9f1d9a2d9" name="Changes" comment="/register, /myprofile 디버깅 완료 (1,3,4 완료)">
+    <list default="true" id="f661941e-70c4-4bf7-bb2d-43d9f1d9a2d9" name="Changes" comment="/form 추가, /sheet 수정 (2 완료)">
+      <change afterPath="$PROJECT_DIR$/docs/permission/Plant Guy.txt" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/docs/task_queue_json_format.md" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/main/db/json/challenge_levels.json" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/main/msgformat/LevelToString.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/.idea/dbnavigator.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/dbnavigator.xml" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/docs/DB_structure.md" beforeDir="false" afterPath="$PROJECT_DIR$/docs/DB_structure.md" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/docs/memo.txt" beforeDir="false" afterPath="$PROJECT_DIR$/docs/memo.txt" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/main/.gitignore" beforeDir="false" afterPath="$PROJECT_DIR$/main/.gitignore" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/main/DB_Manager.py" beforeDir="false" afterPath="$PROJECT_DIR$/main/admin.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/main/OHPS_helper_ctx.py" beforeDir="false" afterPath="$PROJECT_DIR$/main/OHPS_helper_ctx.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/main/calc/EXPLevelFormula.py" beforeDir="false" afterPath="$PROJECT_DIR$/main/calc/EXPLevelFormula.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/main/db/ConnFactory.py" beforeDir="false" afterPath="$PROJECT_DIR$/main/db/ConnFactory.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/main/db/DBInit.py" beforeDir="false" afterPath="$PROJECT_DIR$/main/db/DBInit.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/main/db/QuestDataConstructor.py" beforeDir="false" afterPath="$PROJECT_DIR$/main/db/QuestDataConstructor.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/main/db/__init__.py" beforeDir="false" afterPath="$PROJECT_DIR$/main/db/__init__.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/main/db/database.py" beforeDir="false" afterPath="$PROJECT_DIR$/main/db/database.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/main/db/exceptions.py" beforeDir="false" afterPath="$PROJECT_DIR$/main/db/exceptions.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/main/db/json/event_quest_info.json" beforeDir="false" afterPath="$PROJECT_DIR$/main/db/json/event_quest_info.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/main/db/json/levels.json" beforeDir="false" afterPath="$PROJECT_DIR$/main/db/json/levels.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/main/db/json/quests.json" beforeDir="false" afterPath="$PROJECT_DIR$/main/db/json/quests.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/main/msgformat/EmbedGenerator.py" beforeDir="false" afterPath="$PROJECT_DIR$/main/msgformat/EmbedGenerator.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/main/msgformat/OfficialLevels.py" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/main/msgformat/__init__.py" beforeDir="false" afterPath="$PROJECT_DIR$/main/msgformat/__init__.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/test/OHPS_helper.py" beforeDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -23,7 +46,7 @@
   <component name="Git.Settings">
     <option name="RECENT_BRANCH_BY_REPOSITORY">
       <map>
-        <entry key="$PROJECT_DIR$" value="rewritten-func-debug" />
+        <entry key="$PROJECT_DIR$" value="main" />
       </map>
     </option>
     <option name="RECENT_GIT_ROOT_PATH" value="$PROJECT_DIR$" />
@@ -51,7 +74,10 @@
   <component name="PropertiesComponent">{
   &quot;keyToString&quot;: {
     &quot;Python tests.Python tests in test.executor&quot;: &quot;Run&quot;,
+    &quot;Python.DBInit.executor&quot;: &quot;Run&quot;,
     &quot;Python.OHPS_helper_ctx.executor&quot;: &quot;Run&quot;,
+    &quot;Python.__init__.executor&quot;: &quot;Run&quot;,
+    &quot;Python.admin.executor&quot;: &quot;Run&quot;,
     &quot;Python.localdb.executor&quot;: &quot;Run&quot;,
     &quot;Python.main.executor&quot;: &quot;Run&quot;,
     &quot;Python.memorydb.executor&quot;: &quot;Run&quot;,
@@ -61,7 +87,7 @@
     &quot;RunOnceActivity.TerminalTabsStorage.copyFrom.TerminalArrangementManager.252&quot;: &quot;true&quot;,
     &quot;RunOnceActivity.git.unshallow&quot;: &quot;true&quot;,
     &quot;SHARE_PROJECT_CONFIGURATION_FILES&quot;: &quot;true&quot;,
-    &quot;git-widget-placeholder&quot;: &quot;feat/1&quot;,
+    &quot;git-widget-placeholder&quot;: &quot;admin-py/1&quot;,
     &quot;last_opened_file_path&quot;: &quot;C:/Users/tpo56/PycharmProjects/OHPS-helper&quot;,
     &quot;settings.editor.selected.configurable&quot;: &quot;proofread&quot;
   }
@@ -79,6 +105,28 @@
     </key>
   </component>
   <component name="RunManager" selected="Python.OHPS_helper_ctx">
+    <configuration name="DBInit" type="PythonConfigurationType" factoryName="Python" temporary="true" nameIsGenerated="true">
+      <module name="OHPS-helper" />
+      <option name="ENV_FILES" value="" />
+      <option name="INTERPRETER_OPTIONS" value="" />
+      <option name="PARENT_ENVS" value="true" />
+      <envs>
+        <env name="PYTHONUNBUFFERED" value="1" />
+      </envs>
+      <option name="SDK_HOME" value="" />
+      <option name="WORKING_DIRECTORY" value="$PROJECT_DIR$/main/db" />
+      <option name="IS_MODULE_SDK" value="true" />
+      <option name="ADD_CONTENT_ROOTS" value="true" />
+      <option name="ADD_SOURCE_ROOTS" value="true" />
+      <option name="SCRIPT_NAME" value="$PROJECT_DIR$/main/db/DBInit.py" />
+      <option name="PARAMETERS" value="" />
+      <option name="SHOW_COMMAND_LINE" value="false" />
+      <option name="EMULATE_TERMINAL" value="false" />
+      <option name="MODULE_MODE" value="false" />
+      <option name="REDIRECT_INPUT" value="false" />
+      <option name="INPUT_FILE" value="" />
+      <method v="2" />
+    </configuration>
     <configuration name="OHPS_helper_ctx" type="PythonConfigurationType" factoryName="Python" temporary="true" nameIsGenerated="true">
       <module name="OHPS-helper" />
       <option name="ENV_FILES" value="" />
@@ -101,7 +149,7 @@
       <option name="INPUT_FILE" value="" />
       <method v="2" />
     </configuration>
-    <configuration name="localdb" type="PythonConfigurationType" factoryName="Python" temporary="true" nameIsGenerated="true">
+    <configuration name="__init__" type="PythonConfigurationType" factoryName="Python" temporary="true" nameIsGenerated="true">
       <module name="OHPS-helper" />
       <option name="ENV_FILES" value="" />
       <option name="INTERPRETER_OPTIONS" value="" />
@@ -110,11 +158,11 @@
         <env name="PYTHONUNBUFFERED" value="1" />
       </envs>
       <option name="SDK_HOME" value="" />
-      <option name="WORKING_DIRECTORY" value="$PROJECT_DIR$/test" />
+      <option name="WORKING_DIRECTORY" value="$PROJECT_DIR$/main/db" />
       <option name="IS_MODULE_SDK" value="true" />
       <option name="ADD_CONTENT_ROOTS" value="true" />
       <option name="ADD_SOURCE_ROOTS" value="true" />
-      <option name="SCRIPT_NAME" value="$PROJECT_DIR$/test/localdb.py" />
+      <option name="SCRIPT_NAME" value="$PROJECT_DIR$/main/db/__init__.py" />
       <option name="PARAMETERS" value="" />
       <option name="SHOW_COMMAND_LINE" value="false" />
       <option name="EMULATE_TERMINAL" value="false" />
@@ -123,7 +171,7 @@
       <option name="INPUT_FILE" value="" />
       <method v="2" />
     </configuration>
-    <configuration name="main" type="PythonConfigurationType" factoryName="Python" temporary="true" nameIsGenerated="true">
+    <configuration name="admin" type="PythonConfigurationType" factoryName="Python" temporary="true" nameIsGenerated="true">
       <module name="OHPS-helper" />
       <option name="ENV_FILES" value="" />
       <option name="INTERPRETER_OPTIONS" value="" />
@@ -132,33 +180,11 @@
         <env name="PYTHONUNBUFFERED" value="1" />
       </envs>
       <option name="SDK_HOME" value="" />
-      <option name="WORKING_DIRECTORY" value="$PROJECT_DIR$/test" />
+      <option name="WORKING_DIRECTORY" value="$PROJECT_DIR$/main" />
       <option name="IS_MODULE_SDK" value="true" />
       <option name="ADD_CONTENT_ROOTS" value="true" />
       <option name="ADD_SOURCE_ROOTS" value="true" />
-      <option name="SCRIPT_NAME" value="$PROJECT_DIR$/test/main.py" />
-      <option name="PARAMETERS" value="" />
-      <option name="SHOW_COMMAND_LINE" value="false" />
-      <option name="EMULATE_TERMINAL" value="false" />
-      <option name="MODULE_MODE" value="false" />
-      <option name="REDIRECT_INPUT" value="false" />
-      <option name="INPUT_FILE" value="" />
-      <method v="2" />
-    </configuration>
-    <configuration name="memorydb" type="PythonConfigurationType" factoryName="Python" temporary="true" nameIsGenerated="true">
-      <module name="OHPS-helper" />
-      <option name="ENV_FILES" value="" />
-      <option name="INTERPRETER_OPTIONS" value="" />
-      <option name="PARENT_ENVS" value="true" />
-      <envs>
-        <env name="PYTHONUNBUFFERED" value="1" />
-      </envs>
-      <option name="SDK_HOME" value="" />
-      <option name="WORKING_DIRECTORY" value="$PROJECT_DIR$/test" />
-      <option name="IS_MODULE_SDK" value="true" />
-      <option name="ADD_CONTENT_ROOTS" value="true" />
-      <option name="ADD_SOURCE_ROOTS" value="true" />
-      <option name="SCRIPT_NAME" value="$PROJECT_DIR$/test/memorydb.py" />
+      <option name="SCRIPT_NAME" value="$PROJECT_DIR$/main/admin.py" />
       <option name="PARAMETERS" value="" />
       <option name="SHOW_COMMAND_LINE" value="false" />
       <option name="EMULATE_TERMINAL" value="false" />
@@ -192,10 +218,10 @@
     <recent_temporary>
       <list>
         <item itemvalue="Python.OHPS_helper_ctx" />
+        <item itemvalue="Python.admin" />
+        <item itemvalue="Python.__init__" />
+        <item itemvalue="Python.DBInit" />
         <item itemvalue="Python.word_similar" />
-        <item itemvalue="Python.main" />
-        <item itemvalue="Python.localdb" />
-        <item itemvalue="Python.memorydb" />
       </list>
     </recent_temporary>
   </component>
@@ -262,7 +288,15 @@
       <option name="project" value="LOCAL" />
       <updated>1756740790395</updated>
     </task>
-    <option name="localTasksCounter" value="7" />
+    <task id="LOCAL-00007" summary="/form 추가, /sheet 수정 (2 완료)">
+      <option name="closed" value="true" />
+      <created>1756776495902</created>
+      <option name="number" value="00007" />
+      <option name="presentableId" value="LOCAL-00007" />
+      <option name="project" value="LOCAL" />
+      <updated>1756776495902</updated>
+    </task>
+    <option name="localTasksCounter" value="8" />
     <servers />
   </component>
   <component name="Vcs.Log.Tabs.Properties">
@@ -283,6 +317,7 @@
     <MESSAGE value="/quest 디버깅 완료, stars에 따른 퀘스트 검색 기능 구현해야할듯" />
     <MESSAGE value="/quest 기능 모두 구현 완료" />
     <MESSAGE value="/register, /myprofile 디버깅 완료 (1,3,4 완료)" />
-    <option name="LAST_COMMIT_MESSAGE" value="/register, /myprofile 디버깅 완료 (1,3,4 완료)" />
+    <MESSAGE value="/form 추가, /sheet 수정 (2 완료)" />
+    <option name="LAST_COMMIT_MESSAGE" value="/form 추가, /sheet 수정 (2 완료)" />
   </component>
 </project>

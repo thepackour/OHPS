@@ -41,11 +41,10 @@ def _find_quest_clears(cursor, quest_id: int):
     return dict_list
 
 def _find_levels(cursor, quest_id: int):
-    cursor.execute('''SELECT * FROM levels WHERE quest_id = ?''', (quest_id,))
+    cursor.execute('''SELECT * FROM levels WHERE quest_id = ? ORDER BY id''', (quest_id,))
     res = cursor.fetchall()
     if res:
         dict_list = [dict(row) for row in res]
-        dict_list.sort(key=lambda x: x['id'])
         return dict_list
     else: return None
 
@@ -68,6 +67,17 @@ def get_event_info():
             data = json.load(f)
         if data['open']: return data
         else: return None
+    except FileNotFoundError:
+        return None
+
+
+def get_challenge_levels():
+    BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+    json_path = os.path.join(BASE_DIR, 'json', 'challenge_levels.json')
+    try:
+        with open(json_path, 'r', encoding='utf-8') as f:
+            data = json.load(f)
+        return data
     except FileNotFoundError:
         return None
 
@@ -125,11 +135,22 @@ def delete_user(cursor, user_id: str):
 
 
 @with_connection
-def get_all_users(cursor): # 레벨 순으로 정렬
-    cursor.execute('''SELECT * FROM users ORDER BY level DESC''')
+def get_all_users(cursor): # EXP 순으로 정렬
+    cursor.execute('''SELECT * FROM users ORDER BY exp DESC''')
     users_row_list = cursor.fetchall()
     users_dict_list = [dict(row) for row in users_row_list]
     return users_dict_list
+
+
+@with_connection
+def update_username(cursor, user_id: str, new_username: str):
+    if _find_user(cursor, user_id) is None: raise NoSuchUser()
+    else:
+        cursor.execute('''
+        UPDATE users 
+        SET username = :new_username
+        WHERE id = :user_id
+        ''', (new_username, user_id))
 
 
 @with_connection
@@ -211,6 +232,14 @@ def find_levels(cursor, query):
         return dict_list
 
     else: raise TypeError()
+
+
+@with_connection
+def find_level(cursor, level_id: int):
+    cursor.execute('''SELECT * FROM levels WHERE id = ?''', (level_id,))
+    res = cursor.fetchone()
+    if res is None: raise NoSuchLevel()
+    else: return dict(res)
 
 
 @with_connection
