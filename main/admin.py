@@ -1,9 +1,9 @@
 import datetime
-import json
-import os
 import sqlite3
 
 import numpy
+
+from main.config import DB_PATH, read_task_queue, write_task_queue
 
 
 class QuitWhilePrompting(Exception):
@@ -12,12 +12,9 @@ class QuitWhilePrompting(Exception):
 class NoSuchData(Exception):
     pass
 
-BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-task_queue_path = os.path.join(BASE_DIR, 'db', 'json', 'task_queue.json')
-
 _con = None
 
-def create_connection(db_file='test.db'):
+def create_connection(db_file=DB_PATH):
     global _con
     if _con is None:
         _con = sqlite3.connect(db_file)
@@ -150,6 +147,7 @@ def users():
                     cur.execute('''
                     UPDATE users SET deleted_at = ? WHERE id = ?
                     ''', (datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S"), user_id))
+                    con.commit()
                     print("Deleted user")
                 else: print("No such user")
 
@@ -167,6 +165,7 @@ def users():
                     cur.execute('''
                                 DELETE FROM users WHERE id = ?
                                 ''', (user_id,))
+                    con.commit()
                     print("Hard-deleted user")
                 else: print("No such user")
 
@@ -213,8 +212,7 @@ def clears():
                         ''', (u['exp'] + l['exp'], user_id))
                         print("Updated user's exp")
 
-                        with open(task_queue_path, 'r', encoding='utf-8') as f:
-                            data = json.load(f)
+                        data = read_task_queue()
                         data.append({
                             'type': 'level clear',
                             'submitted_at': created_at,
@@ -223,8 +221,7 @@ def clears():
                             'exp_before': u['exp'],
                             'exp_after': u['exp'] + l['exp']
                         })
-                        with open(task_queue_path, 'w', encoding='utf-8') as f:
-                            json.dump(data, f, ensure_ascii=False, indent=2)
+                        write_task_queue(data)
                         print("Added task")
 
                         cur.execute('''
@@ -265,8 +262,7 @@ def clears():
                             ''', (u['exp'] + l['exp'] + exp, user_id))
                             print("Updated user's exp")
 
-                            with open(task_queue_path, 'r', encoding='utf-8') as f:
-                                data = json.load(f)
+                            data = read_task_queue()
                             data.append({
                                 'type': 'quest clear',
                                 'submitted_at': created_at,
@@ -275,8 +271,7 @@ def clears():
                                 'exp_before': u['exp'] + l['exp'],
                                 'exp_after': u['exp'] + l['exp'] + exp
                             })
-                            with open(task_queue_path, 'w', encoding='utf-8') as f:
-                                json.dump(data, f, ensure_ascii=False, indent=2)
+                            write_task_queue(data)
                             print("Added task")
                         con.commit()
                         print("Committed")
@@ -315,8 +310,7 @@ def clears():
                         con.commit()
                         print("Updated user's exp (committed)")
 
-                        with open(task_queue_path, 'r', encoding='utf-8') as f:
-                            data = json.load(f)
+                        data = read_task_queue()
                         data.append({
                             'type': 'quest clear',
                             'submitted_at': created_at,
@@ -325,8 +319,7 @@ def clears():
                             'exp_before': u['exp'],
                             'exp_after': u['exp'] + q['exp']
                         })
-                        with open(task_queue_path, 'w', encoding='utf-8') as f:
-                            json.dump(data, f, ensure_ascii=False, indent=2)
+                        write_task_queue(data)
                         print("Added task")
                     elif q: print("No such user or invalid input")
                     else: print("No such quest or invalid input")
@@ -359,6 +352,7 @@ def clears():
                             cur.execute('''
                             UPDATE users SET exp = ? WHERE id = ?
                             ''', (u_exp - l_exp, c['user_id']))
+                            con.commit()
                             print("Updated user's exp")
                         except Exception as e: print("Error occurred:", e)
                     else: print("No such level_clear")
@@ -390,6 +384,7 @@ def clears():
                             cur.execute('''
                             UPDATE users SET exp = ? WHERE id = ?
                             ''', (u_exp - q_exp, c['user_id']))
+                            con.commit()
                             print("Updated user's exp")
                         except Exception as e: print("Error occurred:", e)
                     else: print("No such quest_clear")
@@ -529,9 +524,9 @@ def quests():
                     con = create_connection()
                     cur = con.cursor()
                     cur.execute('''
-                        INSERT INTO levels 
-                        (quest_id, artist, song, creator, exp)
-                        VALUES (:quest_id, :artist, :song, :creator, :exp)
+                        INSERT INTO quests 
+                        (name, stars, type, req, exp)
+                        VALUES (:name, :stars, :type, :req, :exp)
                         ''', entry)
                     con.commit()
                     print("Added new quest")
@@ -584,6 +579,7 @@ def quests():
                         cur.execute('''
                                         DELETE FROM quests WHERE id = ?
                                         ''', (int(quest_id),))
+                        con.commit()
                         print("Deleted quest")
                     else:
                         print("No such quest")
@@ -698,6 +694,7 @@ def collab():
                         cur.execute('''
                             DELETE FROM collab_quest_progress WHERE id = ?
                             ''', (int(progress_id),))
+                        con.commit()
                         print("Deleted progress")
                     else: print("No such progress")
             else: print("Invalid input (only digit)")
@@ -717,6 +714,7 @@ def collab():
                         cur.execute('''
                             DELETE FROM collab_quest_progress WHERE id = ?
                             ''', (int(progress_id),))
+                        con.commit()
                         print("Deleted progress")
                     else: print("No such progress")
             else: print("Invalid input (only digit)")
@@ -759,16 +757,14 @@ def challenges():
                     ''', entry)
                     print("Added challenge clear")
 
-                    with open(task_queue_path, 'r', encoding='utf-8') as f:
-                        data = json.load(f)
+                    data = read_task_queue()
                     data.append({
                         'type': 'challenge clear',
                         'submitted_at': created_at,
                         'user_id': user_id,
                         'level': level
                     })
-                    with open(task_queue_path, 'w', encoding='utf-8') as f:
-                        json.dump(data, f, ensure_ascii=False, indent=2)
+                    write_task_queue(data)
                     print("Added task")
 
                     level_list = [f"SELECT '{int(ch_info_list[0])}-{i}' AS id" for i in range(1, 6)]
@@ -792,16 +788,14 @@ def challenges():
                         print("****************************************\n"
                               "Don't forget to change tier role"
                               "****************************************\n")
-                        with open(task_queue_path, 'r', encoding='utf-8') as f:
-                            data = json.load(f)
+                        data = read_task_queue()
                         data.append({
                             'type': 'tier up',
                             'submitted_at': created_at,
                             'user_id': user_id,
                             'tier': int(ch_info_list[0]),
                         })
-                        with open(task_queue_path, 'w', encoding='utf-8') as f:
-                            json.dump(data, f, ensure_ascii=False, indent=2)
+                        write_task_queue(data)
                         print("Added task")
                     con.commit()
                     print("Committed")

@@ -3,11 +3,9 @@ import json
 import os
 import sqlite3 as sql
 
-from main.dto.register_dto import RegisterDto
+from main.config import DB_PATH, EVENT_QUEST_INFO_PATH, write_json
 
-con = sql.connect('test.db')
-con.execute('PRAGMA foreign_keys = ON')
-cur = con.cursor()
+SEED_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'json')
 
 
 query_list = ('''
@@ -78,122 +76,64 @@ CREATE TABLE IF NOT EXISTS challenge_submission (
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );''')
 
-def create_table():
-    con = sql.connect('test.db')
-    con.execute('PRAGMA foreign_keys = ON')
-    cur = con.cursor()
-    for query in query_list:
-        cur.execute(query)
-    con.commit()
-    print("create_table: completed")
-    con.close()
+
+def _load_seed(filename):
+    with open(os.path.join(SEED_DIR, filename), 'r', encoding='utf-8') as f:
+        return json.load(f)
 
 
-def add_quests_data():
-    con = sql.connect('test.db')
-    con.execute('PRAGMA foreign_keys = ON')
-    cur = con.cursor()
-    BASE_DIR = os.path.dirname(os.path.abspath(__file__))  # 현재 파일 위치
-    json_path = os.path.join(BASE_DIR, 'json', 'quests.json')
-    with open(json_path, 'r', encoding='utf-8') as f:
-        data = json.load(f)
-    for _ in data:
+def _add_quests_data(cur):
+    for quest in _load_seed('quests.json'):
         cur.execute('''
         INSERT INTO quests (name, stars, type, req, exp) 
-        VALUES (?, ?, ?, ?, ?)
-        ''', (_['name'], _['stars'], _['type'], _['req'], _['exp']))
-    con.commit()
-    print("add_quests_data: completed")
-    con.close()
+        VALUES (:name, :stars, :type, :req, :exp)
+        ''', quest)
 
 
-
-
-def add_users_data():
-    con = sql.connect('test.db')
-    con.execute('PRAGMA foreign_keys = ON')
-    cur = con.cursor()
-    BASE_DIR = os.path.dirname(os.path.abspath(__file__))  # 현재 파일 위치
-    json_path = os.path.join(BASE_DIR, 'json', 'users.json')
-    with open(json_path, 'r', encoding='utf-8') as f:
-        data = json.load(f)
-    for _ in data:
-            cur.execute('''
-        INSERT INTO users (id, username) 
-        VALUES (?, ?)
-        ''', (_['id'], _['username']))
-    con.commit()
-    print("add_users_data: completed")
-    con.close()
-
-
-def add_levels_data():
-    con = sql.connect('test.db')
-    con.execute('PRAGMA foreign_keys = ON')
-    cur = con.cursor()
-    BASE_DIR = os.path.dirname(os.path.abspath(__file__))  # 현재 파일 위치
-    json_path = os.path.join(BASE_DIR, 'json', 'levels.json')
-    with open(json_path, 'r', encoding='utf-8') as f:
-        data = json.load(f)
-    for _ in data:
+def _add_levels_data(cur):
+    for level in _load_seed('levels.json'):
         cur.execute('''
         INSERT INTO levels (quest_id, artist, song, creator, exp) 
         VALUES (:quest_id, :artist, :song, :creator, :exp)
-        ''', _)
-    con.commit()
-    print("add_levels_data: completed")
-    con.close()
+        ''', level)
 
 
-def add_event_quest_data():
-    con = sql.connect('test.db')
-    con.execute('PRAGMA foreign_keys = ON')
-    cur = con.cursor()
-    BASE_DIR = os.path.dirname(os.path.abspath(__file__))  # 현재 파일 위치
-    json_path = os.path.join(BASE_DIR, 'json', 'event_quest_info.json')
-    with open(json_path, 'r', encoding='utf-8') as f:
-        data = json.load(f)
+def _add_event_quest_data(cur):
+    data = _load_seed('event_quest_info.json')
     data['quest']['type'] = 2
     data['quest']['req'] = 0
     cur.execute('''
     INSERT INTO quests (name, stars, type, req, exp) 
     VALUES (:name, :stars, :type, :req, :exp)
     ''', data['quest'])
-    cur.execute('''SELECT seq FROM sqlite_sequence WHERE name = 'quests';''')
-    data['quest']['quest_id'] = cur.fetchone()[0]
+    data['quest']['quest_id'] = cur.lastrowid
 
-    levels = data['levels']
-    for i in levels:
-        level = copy.deepcopy(levels[i])
-        level['quest_id'] = data['quest']['quest_id']
+    for level in data['levels'].values():
+        entry = copy.deepcopy(level)
+        entry['quest_id'] = data['quest']['quest_id']
         cur.execute('''
         INSERT INTO levels (quest_id, artist, song, creator, exp) 
         VALUES (:quest_id, :artist, :song, :creator, :exp)
-        ''', level)
-        cur.execute('''SELECT seq FROM sqlite_sequence WHERE name = 'levels';''')
-        data['levels'][i]['level_id'] = cur.fetchone()
-
-    con.commit()
-    con.close()
-    with open(json_path, 'w', encoding='utf-8') as f:
-        json.dump(data, f, ensure_ascii=False, indent=2, sort_keys=True)
-    print("add_event_quest_data: completed")
+        ''', entry)
+        level['level_id'] = [cur.lastrowid]
+    write_json(EVENT_QUEST_INFO_PATH, data)
 
 
-def drop_all_tables():
-    con = sql.connect('test.db')
-    con.execute('PRAGMA foreign_keys = OFF;')
-    cur = con.cursor()
-
-    cur.execute('''SELECT name FROM sqlite_master WHERE type='table';''')
-    tables = cur.fetchall()
-
-    if ('sqlite_sequence',) in tables: tables.remove(('sqlite_sequence',))
-
-    for table in tables:
-        table_name = table[0]
-        cur.execute(f'DROP TABLE IF EXISTS {table_name}')
-        print(f'Dropped table: {table_name}')
-
-    con.commit()
-    con.close()
+def init_db():
+    """테이블이 없으면 만들고, 퀘스트가 하나도 없을 때만 기본 데이터를 넣는다. 기존 기록은 지우지 않는다."""
+    con = sql.connect(DB_PATH)
+    try:
+        with con: # 도중에 실패하면 전부 롤백
+            cur = con.cursor()
+            cur.execute('BEGIN IMMEDIATE')
+            for query in query_list:
+                cur.execute(query)
+            cur.execute('SELECT EXISTS (SELECT 1 FROM quests)')
+            if not cur.fetchone()[0]:
+                _add_quests_data(cur)
+                _add_levels_data(cur)
+                _add_event_quest_data(cur)
+                print("init_db: added default data")
+    finally:
+        con.close()
+    print(f"init_db: completed ({DB_PATH})")

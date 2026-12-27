@@ -2,6 +2,7 @@ import datetime
 import json
 import os
 
+from main.config import EVENT_QUEST_INFO_PATH
 from main.db.ConnFactory import with_connection
 from main.db.exceptions import *
 import main.debug as debug
@@ -50,9 +51,7 @@ def _find_levels(cursor, quest_id: int):
 
 
 def get_event_quest():
-    BASE_DIR = os.path.dirname(os.path.abspath(__file__))  # 현재 파일 위치
-    json_path = os.path.join(BASE_DIR, 'json', 'event_quest_info.json')
-    with open(json_path, 'r', encoding='utf-8') as f:
+    with open(EVENT_QUEST_INFO_PATH, 'r', encoding='utf-8') as f:
         data = json.load(f)
     if data['open']:
         return find_quest_by_id(data['quest']['quest_id'])
@@ -60,10 +59,8 @@ def get_event_quest():
 
 
 def get_event_info():
-    BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-    json_path = os.path.join(BASE_DIR, 'json', 'event_quest_info.json')
     try:
-        with open(json_path, 'r', encoding='utf-8') as f:
+        with open(EVENT_QUEST_INFO_PATH, 'r', encoding='utf-8') as f:
             data = json.load(f)
         if data['open']: return data
         else: return None

@@ -1,0 +1,7 @@
+*
+!main
+!requirements.txt
+**/__pycache__
+**/.env
+**/service_account.json
+**/*.db

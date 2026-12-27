@@ -1,0 +1,21 @@
+name: ohps-helper
+
+# 밖에서 들어오는 요청이 없으므로 공용 web 네트워크에 붙이지 않고 ports도 열지 않는다
+services:
+  ohps-helper-bot:
+    image: ghcr.io/thepackour/ohps-helper:${IMAGE_TAG:-latest}
+    container_name: ohps-helper-bot
+    env_file: .env
+    restart: unless-stopped
+    mem_limit: 192m
+    volumes:
+      - data:/data
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
+
+volumes:
+  data:
+    name: ohps-helper-data

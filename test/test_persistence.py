@@ -1,0 +1,68 @@
+import json
+import os
+import sqlite3
+import subprocess
+import sys
+import tempfile
+import unittest
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+class PersistenceTest(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.dir = tmp.name
+        self.env = {**os.environ, 'OHPS_DATA_DIR': self.dir, 'PYTHONIOENCODING': 'utf-8'}
+
+    def run_python(self, *args, stdin=''):
+        return subprocess.run([sys.executable, *args], cwd=ROOT, env=self.env, input=stdin,
+                              encoding='utf-8', capture_output=True, check=True).stdout
+
+    def start_bot_db(self):
+        self.run_python('-c', 'import main.db')
+
+    def query(self, sql):
+        con = sqlite3.connect(os.path.join(self.dir, 'ohps.db'))
+        try: return con.execute(sql).fetchall()
+        finally: con.close()
+
+    def admin(self, *lines):
+        return self.run_python('-m', 'main.admin', stdin='\n'.join(lines) + '\n')
+
+    def test_records_survive_restart(self):
+        self.start_bot_db()
+        counts = self.query('SELECT (SELECT COUNT(*) FROM quests), (SELECT COUNT(*) FROM levels)')
+        self.run_python('-c', "import main.db as db; db.add_user({'id': 1, 'username': 'a'})")
+        self.start_bot_db()
+        self.assertEqual(self.query('SELECT id, username FROM users'), [('1', 'a')])
+        self.assertEqual(self.query('SELECT (SELECT COUNT(*) FROM quests), (SELECT COUNT(*) FROM levels)'), counts)
+
+    def test_event_quest_points_to_seeded_rows(self):
+        self.start_bot_db()
+        with open(os.path.join(self.dir, 'event_quest_info.json'), encoding='utf-8') as f:
+            info = json.load(f)
+        self.assertEqual(self.query(f"SELECT name FROM quests WHERE id = {info['quest']['quest_id']}"),
+                         [(info['quest']['name'],)])
+        level = info['levels']['1']
+        self.assertEqual(self.query(f"SELECT song FROM levels WHERE id = {level['level_id'][0]}"), [(level['song'],)])
+
+    def test_admin_shares_data_with_bot(self):
+        self.start_bot_db()
+        self.run_python('-c', "import main.db as db; db.add_user({'id': 1, 'username': 'a'})")
+        self.admin('2', '1', '1', '1', '2026-01-01 00:00:00', 'y', '0', '0')
+        self.assertEqual(self.query('SELECT user_id, level_id FROM level_clears'), [('1', 1)])
+        with open(os.path.join(self.dir, 'task_queue.json'), encoding='utf-8') as f:
+            self.assertEqual([t['type'] for t in json.load(f)], ['level clear'])
+
+    def test_admin_delete_and_add_quest_are_saved(self):
+        self.start_bot_db()
+        self.run_python('-c', "import main.db as db; db.add_user({'id': 1, 'username': 'a'})")
+        self.admin('1', '4', '1', 'y', '0', '4', '1', 'new quest', '1', '0', '1', '10', 'y', '0', '0')
+        self.assertEqual(self.query('SELECT * FROM users'), [])
+        self.assertEqual(self.query("SELECT stars, exp FROM quests WHERE name = 'new quest'"), [(1, 10)])
+
+
+if __name__ == '__main__':
+    unittest.main()

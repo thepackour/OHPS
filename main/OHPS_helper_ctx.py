@@ -1,5 +1,3 @@
-import json
-
 import gspread
 import discord
 from discord import app_commands
@@ -7,15 +5,15 @@ from discord.ext import commands, tasks
 import numpy
 import datetime
 import os
-from dotenv import load_dotenv
 
+from main.config import read_task_queue, require_env, write_task_queue
 import main.db as db
 import main.msgformat as msgformat
 import main.calc as calc
 from main.calc.WordSimilarity import most_similar
 import main.debug as debug
 
-load_dotenv()
+require_env("OHPS_TOKEN", "ALPHA_TIER", "BETA_TIER", "GAMMA_TIER", "DELTA_TIER", "TEST_CHANNEL", "OHPS_SERVER_ID")
 token = os.getenv("OHPS_TOKEN")
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 # json_path = os.path.join(BASE_DIR, 'credentials', 'service_account.json')
@@ -296,9 +294,9 @@ async def form(interaction: discord.Interaction):
 
 @tasks.loop(seconds=10)
 async def complete_task_queue():
-    task_queue_path = os.path.join(BASE_DIR, 'db', 'json', 'task_queue.json')
-    with open(task_queue_path, 'r', encoding='utf-8') as f:
-        task_queue = json.load(f)
+    task_queue = read_task_queue()
+    if not task_queue: return
+    read_count = len(task_queue)
     failed_list = []
     while task_queue:
         task = task_queue.pop(0)
@@ -317,9 +315,8 @@ async def complete_task_queue():
             debug.log("Failed to complete a task", task, e)
             failed_list.append(task)
 
-    task_queue.extend(failed_list)
-    with open(task_queue_path, 'w', encoding='utf-8') as f:
-        json.dump(task_queue, f, ensure_ascii=False, indent=2)
+    # 알림을 보내는 동안 admin.py가 뒤에 추가한 작업은 남겨둔다
+    write_task_queue(failed_list + read_task_queue()[read_count:])
 
 
 if __name__ == "__main__":
