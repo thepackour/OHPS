@@ -95,12 +95,12 @@ jobs:
           # 워크플로우가 끝나면 만료되는 토큰
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          ssh ohps 'mkdir -p ~/sublumen/ohps-helper'
-          ssh ohps 'test -f ~/sublumen/ohps-helper/.env' || {
-            echo "::error::서버에 ~/sublumen/ohps-helper/.env가 없습니다 (docs/deploy.md 참고)"
+          ssh ohps 'mkdir -p ~/sublumen/ohps'
+          ssh ohps 'test -f ~/sublumen/ohps/.env' || {
+            echo "::error::서버에 ~/sublumen/ohps/.env가 없습니다 (docs/deploy.md 참고)"
             exit 1
           }
-          scp docker-compose.yml ohps:sublumen/ohps-helper/docker-compose.yml
+          scp docker-compose.yml ohps:sublumen/ohps/docker-compose.yml
 
           # 서버에 이미 있는 docker 로그인 정보를 건드리지 않도록 임시 설정 폴더로 로그인
           printf '%s' "$GHCR_TOKEN" | ssh ohps '
@@ -113,9 +113,10 @@ jobs:
 
           ssh ohps '
             set -e
-            cd ~/sublumen/ohps-helper
-            docker compose up -d
-            names="ohps-helper-bot ohps-helper-api ohps-helper-web"
+            cd ~/sublumen/ohps
+            # 이름이 바뀌거나 없어진 서비스의 예전 컨테이너도 지운다
+            docker compose up -d --remove-orphans
+            names="ohps-bot ohps-api ohps-web"
             restarts() { docker inspect -f "{{.Name}} {{.State.Status}} {{.RestartCount}}" $names; }
             sleep 3; before=$(restarts)
             sleep 15; after=$(restarts)
@@ -124,6 +125,6 @@ jobs:
             [ "$(echo "$after" | grep -c " running ")" = 3 ] || { echo "실행 중이 아닌 컨테이너가 있습니다"; exit 1; }
             [ "$before" = "$after" ] || { echo "계속 재시작되는 컨테이너가 있습니다"; exit 1; }
             # 화면이 API를 거쳐 DB까지 읽는지 확인
-            docker compose exec -T ohps-helper-web python -c "import urllib.request as r; r.urlopen(\"http://127.0.0.1:8000/quests\", timeout=10)"
+            docker compose exec -T ohps-web python -c "import urllib.request as r; r.urlopen(\"http://127.0.0.1:8000/quests\", timeout=10)"
             docker image prune -f --filter label=org.opencontainers.image.source=https://github.com/thepackour/OHPS-helper
           '

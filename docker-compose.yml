@@ -11,18 +11,18 @@ x-common: &common
       max-file: "3"
 
 services:
-  ohps-helper-bot:
+  ohps-bot:
     <<: *common
-    container_name: ohps-helper-bot
+    container_name: ohps-bot
     env_file: .env
     mem_limit: 192m
     volumes:
       - data:/data
 
   # ohps.sublumen.xyz/api
-  ohps-helper-api:
+  ohps-api:
     <<: *common
-    container_name: ohps-helper-api
+    container_name: ohps-api
     command: ["python", "-m", "uvicorn", "main.api.app:app", "--host", "0.0.0.0", "--port", "8000", "--forwarded-allow-ips", "*"]
     mem_limit: 96m
     networks: [web, default]
@@ -30,12 +30,12 @@ services:
       - data:/data:ro
 
   # ohps.sublumen.xyz
-  ohps-helper-web:
+  ohps-web:
     <<: *common
-    container_name: ohps-helper-web
+    container_name: ohps-web
     command: ["python", "-m", "uvicorn", "main.web.app:app", "--host", "0.0.0.0", "--port", "8000", "--forwarded-allow-ips", "*"]
     environment:
-      OHPS_API_URL: http://ohps-helper-api:8000
+      OHPS_API_URL: http://ohps-api:8000
     mem_limit: 96m
     networks: [web, default]
 
