@@ -66,6 +66,7 @@ def get_track(quests):
 
     angles는 얼불춤 레벨 파일의 angleData처럼 다음 타일로 가는 방향이다.
     0은 오른쪽, 90은 위이고, 999(미드스핀)는 온 방향으로 되돌아간다. 0번 타일은 그리지 않는다.
+    icons의 키는 타일 번호이고, 토끼는 빨라지는 곳, 달팽이는 느려지는 곳, 소용돌이는 회전 방향이 바뀌는 곳이다.
     """
     all_charts = _load_json('charts.json')
     points, spans, angle = [(0, 0)], [], 0
@@ -77,14 +78,25 @@ def get_track(quests):
             angle = angle + 180 if value == 999 else value
             x, y = points[-1]
             points.append((x + math.cos(math.radians(angle)), y - math.sin(math.radians(angle))))
-        spans.append((quest, chart.get('effect'), start, len(points)))
+        spans.append((quest, chart, start, len(points)))
 
     x, y = points[-1]
     points.append((x + math.cos(math.radians(angle)), y - math.sin(math.radians(angle))))
-    charts = [{'quest': quest, 'effect': effect, 'tiles': [_tile(points[i - 1:i + 2]) for i in range(start, end)],
+    charts = [{'quest': quest, 'effect': chart.get('effect'), 'icons': _icons(chart, points[start:end]),
+               'tiles': [_tile(points[i - 1:i + 2]) for i in range(start, end)],
                'line': _path(points[start:end]), 'box': _box(points[start:end])}
-              for quest, effect, start, end in spans]
+              for quest, chart, start, end in spans]
     return {'charts': charts, 'box': _box(points[1:-1])}
+
+
+def _icons(chart, points):
+    """타일 위에 올릴 아이콘. 소용돌이는 바뀐 뒤의 회전 방향을 따라 뒤집는다"""
+    icons, reverse = [], False
+    for tile, kind in sorted((int(tile), kind) for tile, kind in chart.get('icons', {}).items()):
+        if kind == 'twirl': reverse = not reverse
+        x, y = points[tile - 1]
+        icons.append({'kind': kind, 'x': round(x, 3), 'y': round(y, 3), 'flip': kind == 'twirl' and reverse})
+    return icons
 
 
 def _path(points):

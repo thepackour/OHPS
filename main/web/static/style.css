@@ -80,6 +80,12 @@ footer { display: flex; justify-content: space-between; gap: 24px; padding-block
 .chart.here { opacity: 1; filter: drop-shadow(0 0 .45px var(--c)) }
 .chart.here .edge { stroke: color-mix(in srgb, var(--c) 45%, #fff) }
 .chart.here .fill { stroke: color-mix(in srgb, var(--c) 78%, #000) }
+.icon { pointer-events: none; stroke: #000; stroke-width: 3.5; stroke-linejoin: round; paint-order: stroke }
+.rabbit { fill: #ff6b5e } .snail { fill: #6db3ff }
+.coil { fill: none; stroke-width: 2 }
+.arm, .shade { fill: none; stroke-linecap: round }
+.arm { stroke: #d9a6ff; stroke-width: 3 }
+.shade { stroke-width: 7 }
 .track .name { position: absolute; z-index: 3; translate: 0 calc(-100% - 4px); padding: 4px 12px; border-radius: 10px; background: #fff; color: #000; font: 700 16px/1.5 Quicksand, Jua, sans-serif; white-space: nowrap; pointer-events: none }
 .mini { flex: none; width: 150px; height: 50px; visibility: hidden; opacity: 0; transition: opacity .2s, visibility .2s }
 .mini.on { visibility: visible; opacity: 1 }

@@ -29,10 +29,16 @@
   </div>
   <nav class="track" id="track">
     <svg viewBox="{{ track.box|join(' ') }}">
+      <defs>
+        <g id="rabbit"><path d="M-6 -2C-2 -5 1 -4 3 -3C0 -6 -4 -9 -3 -12C0 -13 4 -9 6 -6C5 -9 5 -12 7 -13C10 -12 10 -8 9 -5C12 -4 13 -1 12 1C11 3 8 3 6 3C7 5 7 7 6 8H9C11 8 11 11 9 11H-7C-11 11 -12 7 -11 4C-13 4 -14 1 -12 0C-10 -1 -9 0 -9 1C-8 0 -7 -1 -6 -2Z"/></g>
+        <g id="snail"><path d="M-13 11C-13 8 -10 8 -8 8H4C6 8 6 6 6 4V-1L4 -7L6 -8L8 -2H9L11 -8L13 -7L12 -1C13 1 13 4 12 7C11 10 9 11 6 11Z"/><circle cx="-3" cy="0" r="8"/><path class="coil" d="M-3 0a2 2 0 0 1 3 1a4 4 0 0 1 -7 1a5 5 0 0 1 4 -7"/></g>
+        <g id="twirl"><path class="shade" d="M0.0 0.0L0.9 0.4L1.2 1.4L0.7 2.4L-0.6 3.2L-2.2 3.2L-4.0 2.3L-5.2 0.5L-5.5 -2.0L-4.6 -4.6L-2.4 -6.6L0.7 -7.6L4.1 -7.1L7.2 -5.0L9.2 -1.6L9.6 2.6L8.0 6.7M-0.0 0.0L-0.9 -0.4L-1.2 -1.4L-0.7 -2.4L0.6 -3.2L2.2 -3.2L4.0 -2.3L5.2 -0.5L5.5 2.0L4.6 4.6L2.4 6.6L-0.7 7.6L-4.1 7.1L-7.2 5.0L-9.2 1.6L-9.6 -2.6L-8.0 -6.7"/><path class="arm" d="M0.0 0.0L0.9 0.4L1.2 1.4L0.7 2.4L-0.6 3.2L-2.2 3.2L-4.0 2.3L-5.2 0.5L-5.5 -2.0L-4.6 -4.6L-2.4 -6.6L0.7 -7.6L4.1 -7.1L7.2 -5.0L9.2 -1.6L9.6 2.6L8.0 6.7M-0.0 0.0L-0.9 -0.4L-1.2 -1.4L-0.7 -2.4L0.6 -3.2L2.2 -3.2L4.0 -2.3L5.2 -0.5L5.5 2.0L4.6 4.6L2.4 6.6L-0.7 7.6L-4.1 7.1L-7.2 5.0L-9.2 1.6L-9.6 -2.6L-8.0 -6.7"/></g>
+      </defs>
       {% for chart in track.charts|reverse %}
       <a class="chart c-{{ chart.quest.color }}{% if chart.effect %} {{ chart.effect }}{% endif %}" href="#quest-{{ chart.quest.id }}" data-id="{{ chart.quest.id }}" data-box="{{ chart.box|join(' ') }}" aria-label="{{ chart.quest.name }}">
         <path class="hit" d="{{ chart.line }}"/>
         {{ tiles(chart.tiles) }}
+        {% for icon in chart.icons %}<use class="icon {{ icon.kind }}" href="#{{ icon.kind }}" transform="translate({{ icon.x }} {{ icon.y }}) scale({{ '-' if icon.flip }}.032 .032)"/>{% endfor %}
         {% if chart.effect == 'glitch' %}{{ tiles(chart.tiles, 'ghost') }}{{ tiles(chart.tiles, 'ghost') }}{% endif %}
       </a>
       {% endfor %}
