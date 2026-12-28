@@ -120,7 +120,12 @@ footer { display: flex; justify-content: space-between; gap: 24px; padding-block
 input:is([type=search], [type=number], [type=text]), textarea { min-height: 46px; padding: 8px 16px; border: 2px solid #ffffff59; border-radius: 14px; background: #000; color: var(--ink); font: inherit }
 .filter [type=search] { width: 230px; padding-left: 44px; background: #000 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' fill='none' stroke='%23fff' stroke-width='2.4' stroke-linecap='round'%3E%3Ccircle cx='8.5' cy='8.5' r='6'/%3E%3Cpath d='m13 13 5 5'/%3E%3C/svg%3E") 14px 50% no-repeat }
 fieldset { display: flex; margin: 0; padding: 0; border: 0 }
-.filter button { min-height: 46px; padding: 0 20px; border: 2px solid #fff; border-radius: 14px; background: #000; color: #fff; font: inherit; font-weight: 700; cursor: pointer }
+.filter button { display: grid; place-content: center; gap: 5px; width: 50px; height: 46px; padding: 0; border: 2px solid #fff; border-radius: 14px; background: #000; color: #fff; cursor: pointer }
+.filter button i { width: 20px; height: 3px; border-radius: 2px; background: currentcolor; transition: transform .2s, opacity .2s }
+/* 열리면 선 세 개가 X로 바뀐다 */
+[aria-expanded=true] i:first-child { transform: translateY(8px) rotate(45deg) }
+[aria-expanded=true] i:nth-child(2) { opacity: 0 }
+[aria-expanded=true] i:last-child { transform: translateY(-8px) rotate(-45deg) }
 .filter button:is(:hover, [aria-expanded=true]) { background: #fff; color: #000 }
 .index { display: grid; min-height: 480px; align-content: start }
 .index section { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 16px; padding-block: 18px; border-top: 1px solid var(--line) }
