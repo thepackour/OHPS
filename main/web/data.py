@@ -76,6 +76,14 @@ def get_challenges():
     return {int(tier): [with_link(level) for level in levels] for tier, levels in _get('/challenges').items()}
 
 
+def get_username(cookie):
+    """화면 위쪽에 보여줄 이름. API가 꺼져 있어도 화면은 보여야 하므로 오류는 넘긴다"""
+    if not cookie: return None
+    try: user = _get('/auth/user', {'Cookie': cookie})
+    except OSError: return None
+    return user and user['username']
+
+
 def get_me(cookie):
     """디스코드로 로그인한 유저. 로그인하지 않았으면 None"""
     return _get('/me', {'Cookie': cookie}) if cookie else None

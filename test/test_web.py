@@ -113,6 +113,7 @@ class WebTest(unittest.TestCase):
         self.assertEqual([self.data.min_exp(n) for n in range(1, 61)], [int(minEXP(n)) for n in range(1, 61)])
 
     def test_register_page(self):
+        self.assertIn('href="/api/auth/login?lang=en"', self.get('/en/')[1])
         self.addCleanup(setattr, self.data, 'get_me', self.data.get_me)
         def show(**me):
             self.data.get_me = lambda cookie: {'id': '1', 'username': '<b>x', 'member': True, 'profile': None, **me}

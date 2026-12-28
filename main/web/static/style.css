@@ -20,7 +20,7 @@ small { color: var(--dim); font-size: 14px; font-weight: 400 }
 
 .site { position: sticky; top: 0; z-index: 5; background: #000; border-bottom: 1px solid var(--line) }
 .site > div, main, footer { max-width: 1240px; margin-inline: auto; padding-inline: max(16px, 3vw) }
-.site > div { display: flex; align-items: center; gap: 28px; min-height: 64px }
+.site > div { display: flex; align-items: center; gap: 20px; min-height: 64px }
 .brand { font: 700 28px Quicksand, sans-serif; text-decoration: none; text-shadow: 0 0 14px #fff }
 .site nav { display: flex; flex: 1; gap: 6px }
 .site nav a { display: flex; flex: none; align-items: center; min-height: 44px; padding-inline: 14px; border-radius: 12px; color: var(--dim); text-decoration: none; white-space: nowrap }
@@ -29,6 +29,8 @@ small { color: var(--dim); font-size: 14px; font-weight: 400 }
 .lang { display: flex }
 .lang a { display: grid; place-items: center; min-width: 40px; min-height: 44px; color: #8c8c92; font-size: 14px; font-weight: 700; text-decoration: none }
 .lang [aria-current] { color: #fff }
+.account { flex: none; font-synthesis: none; max-width: 180px; padding: 7px 16px; border: 2px solid #fff; border-radius: 14px; font: 700 16px/1.6 Quicksand, Jua, sans-serif; text-decoration: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transition: background .15s, color .15s }
+.account:is(:hover, [aria-current]) { background: #fff; color: #000 }
 main { display: grid; grid-template-columns: minmax(0, 1fr); gap: 72px; padding-block: 56px 96px }
 main > section { display: grid; gap: 22px }
 footer { display: flex; justify-content: space-between; gap: 24px; padding-block: 28px 44px; color: var(--dim); font-size: 14px }
@@ -242,7 +244,6 @@ button.button { border: 0; font: inherit; line-height: 1.35; cursor: pointer }
   .exp-table { grid-template-columns: repeat(5, 1fr) }
 }
 @media (max-width: 640px) {
-  .site nav a { padding-inline: 8px; font-size: 14px }
   main { gap: 52px; padding-block: 32px 64px }
   .hero { grid-template-columns: minmax(0, 1fr); gap: 20px }
   .hero img { order: 0; width: min(100%, 360px); margin-inline: auto }
@@ -254,7 +255,11 @@ button.button { border: 0; font: inherit; line-height: 1.35; cursor: pointer }
   .track svg { height: 320px }
   .track button { top: 160px; width: 46px; height: 46px }
   .track .name { font-size: 17px }
-  .mini { width: 110px; height: 40px }
+  .site > div { column-gap: 10px }
+  .brand { flex: none; margin-right: auto }
+  .site nav a { padding-inline: 9px; font-size: 15px }
+  .account { max-width: 104px; padding-inline: 12px; font-size: 15px }
+  .mini { flex: 1 1 0; max-width: 76px; height: 40px }
   .grid { gap: 20px }
   .card { padding: 18px 16px 14px; border-radius: 22px }
   .card > header :is(h2, h3) { font-size: 23px }

@@ -29,6 +29,7 @@ def page(path, template, get_context=lambda request: {}, headers=None):
             'path': path,
             'base': '' if lang == 'ko' else '/en',
             'links': LINKS,
+            'username': data.get_username(request.headers.get('cookie')),
             **get_context(request),
         }, headers=headers)
 

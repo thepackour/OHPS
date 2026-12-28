@@ -104,7 +104,9 @@ class RegisterTest(unittest.TestCase):
         for cookie in self.set_cookies:
             for part in ('__Host-', 'HttpOnly', 'Secure', 'SameSite=lax', 'Path=/'): self.assertIn(part, cookie)
         self.assertEqual(self.me(), {'id': '1', 'username': 'jiseong', 'profile': None, 'member': True})
+        self.assertEqual(json.loads(self.request('GET', '/api/auth/user')[1]), {'username': 'jiseong'})
         self.assertEqual(self.request('POST', '/api/auth/logout')[0], 303)
+        self.assertEqual(self.request('GET', '/api/auth/user')[1], 'null')
         self.assertIsNone(self.me())
 
     def test_login_must_be_started_here(self):

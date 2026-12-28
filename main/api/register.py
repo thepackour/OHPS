@@ -66,6 +66,13 @@ def logout(form: dict = Depends(read_form)):
     return response
 
 
+@router.get('/auth/user')
+def user(request: Request):
+    """로그인한 유저의 이름. 모든 화면에서 부르므로 DB와 디스코드를 쓰지 않는다"""
+    user = session.read(request, 'user')
+    return user and {'username': user['username']}
+
+
 @router.get('/me')
 def me(request: Request):
     """로그인한 유저. profile은 등록한 내용이고, 등록하지 않았으면 None"""
