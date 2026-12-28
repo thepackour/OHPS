@@ -115,11 +115,15 @@ jobs:
             set -e
             cd ~/sublumen/ohps-helper
             docker compose up -d
-            restarts() { docker inspect -f "{{.State.Status}} {{.RestartCount}}" ohps-helper-bot; }
+            names="ohps-helper-bot ohps-helper-api ohps-helper-web"
+            restarts() { docker inspect -f "{{.Name}} {{.State.Status}} {{.RestartCount}}" $names; }
             sleep 3; before=$(restarts)
             sleep 15; after=$(restarts)
-            docker compose logs --tail 30 ohps-helper-bot
-            case "$after" in running*) ;; *) echo "봇이 실행 중이 아닙니다: $after"; exit 1 ;; esac
-            [ "$before" = "$after" ] || { echo "봇이 계속 재시작되고 있습니다"; exit 1; }
+            docker compose logs --tail 30
+            echo "$after"
+            [ "$(echo "$after" | grep -c " running ")" = 3 ] || { echo "실행 중이 아닌 컨테이너가 있습니다"; exit 1; }
+            [ "$before" = "$after" ] || { echo "계속 재시작되는 컨테이너가 있습니다"; exit 1; }
+            # 화면이 API를 거쳐 DB까지 읽는지 확인
+            docker compose exec -T ohps-helper-web python -c "import urllib.request as r; r.urlopen(\"http://127.0.0.1:8000/quests\", timeout=10)"
             docker image prune -f --filter label=org.opencontainers.image.source=https://github.com/thepackour/OHPS-helper
           '

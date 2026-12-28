@@ -15,7 +15,6 @@ COPY main ./main
 
 RUN useradd --no-create-home bot && mkdir /data && chown bot:bot /data
 USER bot
-VOLUME /data
 
 # Ctrl+C와 같은 신호로 봇을 정상 종료
 STOPSIGNAL SIGINT
