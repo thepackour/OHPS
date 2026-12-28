@@ -101,6 +101,7 @@ class WebTest(unittest.TestCase):
         self.data._load_json = lambda _: {'1': {'angles': [0, 90, 999, 0]}}
         chart = self.data.get_track([{'id': 1}])['charts'][0]
         self.assertEqual(chart['line'], 'M1.000 0.000L1.000 -1.000L1.000 0.000L2.000 0.000')
+        self.assertEqual([tile['shape'] for tile in chart['tiles']], [None, 'midspin', None, None])
 
     def test_exp_matches_bot(self):
         from main.calc import minEXP

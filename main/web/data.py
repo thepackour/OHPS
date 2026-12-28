@@ -69,12 +69,13 @@ def get_track(quests):
     icons의 키는 타일 번호이고, 토끼는 빨라지는 곳, 달팽이는 느려지는 곳, 소용돌이는 회전 방향이 바뀌는 곳이다.
     """
     all_charts = _load_json('charts.json')
-    points, spans, angle = [(0, 0)], [], 0
+    points, spans, midspins, angle = [(0, 0)], [], set(), 0
     for quest in quests:
         chart = all_charts.get(str(quest['id']))
         if not chart: continue
         start = len(points)
         for value in chart['angles']:
+            if value == 999: midspins.add(len(points) - 1)
             angle = angle + 180 if value == 999 else value
             x, y = points[-1]
             points.append((x + math.cos(math.radians(angle)), y - math.sin(math.radians(angle))))
@@ -83,7 +84,7 @@ def get_track(quests):
     x, y = points[-1]
     points.append((x + math.cos(math.radians(angle)), y - math.sin(math.radians(angle))))
     charts = [{'quest': quest, 'effect': chart.get('effect'), 'icons': _icons(chart, points[start:end]),
-               'tiles': [_tile(points[i - 1:i + 2]) for i in range(start, end)],
+               'tiles': [_tile(*points[i - 1:i + 2], i in midspins) for i in range(start, end)],
                'line': _path(points[start:end]), 'box': _box(points[start:end])}
               for quest, chart, start, end in spans]
     return {'charts': charts, 'box': _box(points[1:-1])}
@@ -109,14 +110,23 @@ def _box(points, margin=0.9):
                                   max(xs) - min(xs) + 2 * margin, max(ys) - min(ys) + 2 * margin)]
 
 
-def _tile(points):
-    """앞뒤 타일과의 중간 지점에서 끝나는 타일 하나. 안쪽은 테두리만큼 짧게 그린다"""
-    before, center, after = points
+def _tile(before, center, after, midspin=False):
+    """앞뒤 타일과의 중간 지점에서 끝나는 타일 하나. 안쪽은 테두리만큼 작게 그린다"""
+    if midspin: return _midspin(before, center)
     def toward(point, length): return tuple(c + (p - c) * length for c, p in zip(center, point))
     turn = sum((c - b) * (a - c) for b, c, a in zip(before, center, after))
     return {'edge': _path([toward(before, .5), center, toward(after, .5)]),
             'fill': _path([toward(before, .43), center, toward(after, .43)]),
-            'sharp': turn < -.3}
+            'shape': 'sharp' if turn < -.3 else None}
+
+
+def _midspin(before, center):
+    """미드스핀 타일. 들어온 쪽은 반 칸이고, 반대쪽은 뾰족한 오각형이다"""
+    (x, y), dx, dy = center, center[0] - before[0], center[1] - before[1]
+    def pentagon(back, shoulder, half, tip):
+        corners = [(back, half), (shoulder, half), (tip, 0), (shoulder, -half), (back, -half)]
+        return _path([(x + a * dx - b * dy, y + a * dy + b * dx) for a, b in corners]) + 'Z'
+    return {'edge': pentagon(-.5, 0, .29, .29), 'fill': pentagon(-.43, -.03, .22, .19), 'shape': 'midspin'}
 
 
 def get_event():

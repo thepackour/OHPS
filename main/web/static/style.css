@@ -62,31 +62,35 @@ footer { display: flex; justify-content: space-between; gap: 24px; padding-block
 .heading p { color: var(--dim) }
 .empty { padding: 26px; border: 2px dashed #ffffff40; border-radius: 18px; color: var(--dim); text-align: center }
 
-/* 왼쪽 위에 제목, 왼쪽 아래에서 오른쪽 위로 이어지는 채보 */
-.stage { display: grid }
-.stage > * { grid-area: 1 / 1 }
-.stage .title { position: relative; z-index: 2; align-self: start; justify-self: start; max-width: 450px }
-.track { position: relative; align-self: end }
-.track svg { display: block; width: 100%; height: auto; overflow: visible }
+/* 왼쪽에 제목, 오른쪽에 고른 채보 */
+.stage { display: grid; grid-template-columns: 380px minmax(0, 1fr); gap: 24px; align-items: center }
+.track { position: relative }
+.track svg { display: block; width: 100%; height: 440px; mask: linear-gradient(90deg, #0000, #000 16% 84%, #0000), linear-gradient(#0000, #000 8% 92%, #0000); mask-composite: intersect }
+.track button { position: absolute; top: 220px; translate: 0 -50%; display: grid; place-items: center; width: 52px; height: 52px; padding: 0; border: 2px solid #fff; border-radius: 14px; background: #000; box-shadow: 0 0 20px -8px #fff; cursor: pointer; transition: background .2s, opacity .2s }
+.track button::before { content: ''; width: 14px; height: 14px; border: solid #fff; border-width: 0 0 3px 3px; rotate: 45deg; translate: 3px 0 }
+.track .next { right: 0 }
+.track .next::before { rotate: 225deg; translate: -3px 0 }
+.track button:hover:enabled { background: #fff } .track button:hover:enabled::before { border-color: #000 }
+.track button:disabled { opacity: .25; cursor: default }
 /* 채보 안의 길이는 타일 간격이 1px인 단위다 */
-.chart { opacity: .8; filter: drop-shadow(0 0 .2px var(--c)); transition: opacity .2s; outline: none }
+.chart { --edge: var(--c); --fill: color-mix(in srgb, var(--c) 30%, #000); opacity: .55; filter: drop-shadow(0 0 .2px var(--c)); transition: opacity .2s; outline: none }
 .chart path { fill: none; stroke-width: .58; stroke-linejoin: miter; pointer-events: none }
 .chart .sharp path { stroke-linejoin: round }
-.chart .edge { stroke: var(--c) }
-.chart .fill { stroke: color-mix(in srgb, var(--c) 30%, #000); stroke-width: .44 }
+.chart .edge { stroke: var(--edge) }
+.chart .fill { stroke: var(--fill); stroke-width: .44 }
+.chart .midspin .edge { fill: var(--edge); stroke: none }
+.chart .midspin .fill { fill: var(--fill); stroke: none }
 .chart .hit { stroke: #0000; stroke-width: 1.6; stroke-linecap: round; pointer-events: stroke }
 .chart:is(:hover, :focus-visible) { opacity: 1 }
 .chart.off { opacity: .16 }
-.chart.here { opacity: 1; filter: drop-shadow(0 0 .45px var(--c)) }
-.chart.here .edge { stroke: color-mix(in srgb, var(--c) 45%, #fff) }
-.chart.here .fill { stroke: color-mix(in srgb, var(--c) 78%, #000) }
-.icon { pointer-events: none; stroke: #000; stroke-width: 3.5; stroke-linejoin: round; paint-order: stroke }
-.rabbit { fill: #ff6b5e } .snail { fill: #6db3ff }
-.coil { fill: none; stroke-width: 2 }
-.arm, .shade { fill: none; stroke-linecap: round }
-.arm { stroke: #d9a6ff; stroke-width: 3 }
-.shade { stroke-width: 7 }
-.track .name { position: absolute; z-index: 3; translate: 0 calc(-100% - 4px); padding: 4px 12px; border-radius: 10px; background: #fff; color: #000; font: 700 16px/1.5 Quicksand, Jua, sans-serif; white-space: nowrap; pointer-events: none }
+.chart.here { --edge: color-mix(in srgb, var(--c) 45%, #fff); --fill: color-mix(in srgb, var(--c) 78%, #000); opacity: 1; filter: drop-shadow(0 0 .45px var(--c)) }
+/* 타일 폭보다 작은 원. use 안에는 바깥 선택자가 닿지 않아 클래스 하나로만 쓴다 */
+.icon { pointer-events: none; fill: #fff }
+.rabbit { --i: #e5483b } .snail { --i: #2f86e6 } .twirl { --i: #9a4fe0 }
+.disc { fill: var(--i) }
+.coil { fill: none; stroke: var(--i); stroke-width: 2.4 }
+.arm { fill: none; stroke: #fff; stroke-width: 2.6; stroke-linecap: round }
+.track .name { display: block; width: fit-content; margin: 6px auto 0; padding: 6px 18px; border-radius: 12px; background: #fff; color: #000; font: 700 18px/1.5 Quicksand, Jua, sans-serif; text-decoration: none; white-space: nowrap }
 .mini { flex: none; width: 150px; height: 50px; visibility: hidden; opacity: 0; transition: opacity .2s, visibility .2s }
 .mini.on { visibility: visible; opacity: 1 }
 .mini svg { display: block; width: 100%; height: 100% }
@@ -94,8 +98,7 @@ footer { display: flex; justify-content: space-between; gap: 24px; padding-block
 
 /* 채보가 빨강과 파랑으로 갈라지고, 가끔 조각이 옆으로 밀린다 */
 .ghost { pointer-events: none; mix-blend-mode: screen; opacity: .75; translate: -.13px 0; animation: ghost 3.2s steps(1) infinite }
-.glitch .ghost { --c: #ff2a4d }
-.chart.glitch .ghost .fill { stroke: color-mix(in srgb, var(--c) 22%, #000) }
+.glitch .ghost { --c: #ff2a4d; --edge: var(--c); --fill: color-mix(in srgb, var(--c) 22%, #000) }
 .glitch .ghost + .ghost { --c: #19e3ff; translate: .13px 0; animation: ghost-2 3.2s steps(1) infinite }
 .glitch .tiles { animation: glitch 3.2s steps(1) infinite }
 @keyframes ghost {
@@ -213,8 +216,7 @@ a.chip:hover { background: var(--k); color: #000 }
   .brand { flex: 1 }
   .site nav { order: 3; flex: 1 0 100%; gap: 0; margin-inline: -8px; overflow-x: auto; scrollbar-width: none; padding: 4px 4px 8px }
   html { scroll-padding-top: 130px }
-  .stage { gap: 28px }
-  .stage > * { grid-area: auto }
+  .stage { grid-template-columns: minmax(0, 1fr) }
   .tiers { grid-template-columns: 1fr 1fr; gap: 3px 0 }
   .tiers li:nth-child(n) { margin-top: 0 }
   .filter { margin-left: 0 }
@@ -228,11 +230,9 @@ a.chip:hover { background: var(--k); color: #000 }
   .steps a:nth-child(n) { translate: none; min-height: 112px; font-size: 20px }
   .steps a:nth-child(3) { order: 2 } .steps a:nth-child(4) { order: 1 }
   .forms, .commands { grid-template-columns: minmax(0, 1fr); gap: 12px }
-  .track { margin-inline: -8px }
-  .track .chart { opacity: 1 }
-  .track .chart.off { opacity: .2 }
-  .track .fill { stroke-width: .36 }
-  .track .name { font-size: 14px }
+  .track svg { height: 320px }
+  .track button { top: 160px; width: 46px; height: 46px }
+  .track .name { font-size: 17px }
   .mini { width: 110px; height: 40px }
   .grid { gap: 20px }
   .card { padding: 18px 16px 14px; border-radius: 22px }
