@@ -63,12 +63,13 @@ def get_quests():
 
 def get_track(quests):
     """퀘스트를 얼불춤 타일처럼 잇는다. 같은 난이도는 오른쪽으로, 난이도가 오르면 위로 한 칸"""
-    col, row, tiles = 1, 1, []
+    col, row, tiles, steps = 1, 1, [], []
     for i, quest in enumerate(quests):
         if i and quest['stars'] > quests[i - 1]['stars']: row += 1
         elif i: col += 1
+        if not i or quest['stars'] > quests[i - 1]['stars']: steps.append({'stars': quest['stars'], 'col': col, 'row': row})
         tiles.append({'quest': quest, 'col': col, 'row': row})
-    return {'tiles': tiles, 'cols': col, 'rows': row}
+    return {'tiles': tiles, 'steps': steps, 'cols': col, 'rows': row}
 
 
 def get_event():

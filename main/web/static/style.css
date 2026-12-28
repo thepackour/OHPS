@@ -11,14 +11,14 @@ body { margin: 0; background: #000; color: var(--ink); font: 16px/1.65 'Noto San
 a { color: inherit }
 h1, h2, h3, p, ul, ol, dl, dd { margin: 0; padding: 0 }
 ul, ol { list-style: none }
-h1, h2, h3, .steps, .tiers b { font-family: Quicksand, Jua, sans-serif; font-weight: 700 }
-:lang(ko) :is(h1, h2) { font-family: Jua, sans-serif; font-weight: 400 }
-h1 { font-size: clamp(40px, 6vw, 68px); line-height: 1.1; text-shadow: 0 0 28px #ffffff80 }
+/* 둥근 글꼴은 모서리가 둥근 상자 안에서만 쓴다 */
+h1, h2, .steps, .tiers b { font-weight: 900; letter-spacing: -.03em }
+h1 { font-size: clamp(38px, 5.4vw, 62px); line-height: 1.15; text-shadow: 0 0 28px #ffffff80 }
 h2 { font-size: 28px; line-height: 1.25 }
 small { color: var(--dim); font-size: 14px; font-weight: 400 }
 :focus-visible { outline: 3px solid #fff; outline-offset: 3px }
 
-.site { position: sticky; top: 0; z-index: 5; background: #000000e0; border-bottom: 1px solid var(--line) }
+.site { position: sticky; top: 0; z-index: 5; background: #000; border-bottom: 1px solid var(--line) }
 .site > div, main, footer { max-width: 1240px; margin-inline: auto; padding-inline: max(16px, 3vw) }
 .site > div { display: flex; align-items: center; gap: 28px; min-height: 64px }
 .brand { font: 700 28px Quicksand, sans-serif; text-decoration: none; text-shadow: 0 0 14px #fff }
@@ -40,7 +40,7 @@ footer { display: flex; justify-content: space-between; gap: 24px; padding-block
 .discord:hover { box-shadow: 0 0 40px #7289da }
 
 /* 얼불춤의 두 행성. 하나는 타일 위에 있고 다른 하나가 그 주위를 돈다 */
-.planets { position: absolute; z-index: 1; width: 0; height: 0; pointer-events: none; transition: left .25s, top .25s; animation: orbit 2.4s linear infinite }
+.planets { position: absolute; z-index: 1; width: 0; height: 0; pointer-events: none; transition: left .08s linear, top .08s linear; animation: orbit 2.4s linear infinite }
 .planets i { position: absolute; width: var(--p); height: var(--p); margin: calc(var(--p) / -2); border-radius: 50%; background: var(--fire); box-shadow: 0 0 18px var(--fire) }
 .planets i + i { left: var(--reach); background: var(--ice); box-shadow: 0 0 18px var(--ice) }
 @keyframes orbit { to { rotate: 1turn } }
@@ -48,12 +48,11 @@ footer { display: flex; justify-content: space-between; gap: 24px; padding-block
 .hero { grid-template-columns: 1fr 1fr; align-items: center; gap: 40px }
 .hero img { order: 1; width: 100%; height: auto; mask: linear-gradient(90deg, #0000, #000 8% 92%, #0000), linear-gradient(#0000, #000 5% 95%, #0000); mask-composite: intersect }
 .hero > div { display: grid; gap: 16px; justify-items: start }
-.hero h1 { font-size: clamp(38px, 4.6vw, 58px) }
+.hero h1 { font-size: clamp(34px, 4.2vw, 54px) }
 .hero p { max-width: 34em; font-size: 17px }
 .hero .button { margin-top: 12px }
 .steps { display: grid; grid-template-columns: repeat(4, 1fr); padding-top: 96px }
 .steps a { display: grid; place-items: center; min-height: 150px; padding: 18px; border: 3px solid var(--c); background: linear-gradient(150deg, color-mix(in srgb, var(--c) 42%, #000), #060606 75%); box-shadow: 0 0 30px -8px var(--c); font-size: 25px; text-align: center; text-decoration: none; transition: background .2s, color .2s }
-:lang(ko) .steps a { font-family: Jua, sans-serif; font-weight: 400 }
 .steps b { font-weight: inherit }
 .steps a:nth-child(2) { translate: 0 -32px } .steps a:nth-child(3) { translate: 0 -64px } .steps a:nth-child(4) { translate: 0 -96px }
 .steps a:hover { background: var(--c); color: #000 }
@@ -73,9 +72,19 @@ footer { display: flex; justify-content: space-between; gap: 24px; padding-block
 .stage { display: grid }
 .stage > * { grid-area: 1 / 1 }
 .stage .title { position: relative; z-index: 2; align-self: start; justify-self: start; max-width: 450px }
-.track { --p: 26px; --reach: calc(100cqw / var(--cols)); position: relative; container-type: inline-size; display: grid; grid-template-columns: repeat(var(--cols), 1fr); align-self: end; padding-top: 24px }
+.track { --p: 26px; --reach: calc(100cqw / var(--cols)); position: relative; container-type: inline-size; display: grid; grid-template-columns: repeat(var(--cols), 1fr); align-self: end; padding-top: 30px }
 .track a { aspect-ratio: 1; border: 3px solid var(--c); background: linear-gradient(150deg, color-mix(in srgb, var(--c) 55%, #000), color-mix(in srgb, var(--c) 12%, #000)); box-shadow: 0 0 22px -6px var(--c); transition: background .2s, opacity .2s }
-.track a:hover { background: var(--c) }
+.track a { position: relative }
+.track a:is(:hover, .here) { background: var(--c) }
+.track a::after { content: attr(data-name); position: absolute; z-index: 3; right: 0; bottom: calc(100% + 8px); display: none; padding: 4px 12px; border-radius: 10px; background: #fff; color: #000; font: 700 16px/1.5 Quicksand, Jua, sans-serif; white-space: nowrap }
+.track a:nth-of-type(-n+9)::after { right: auto; left: 0 }
+.track a:is(:hover, :focus-visible)::after { display: block }
+.step { align-self: start; justify-self: start; translate: 0 -100%; padding-bottom: 9px; font-size: 19px; font-weight: 700; line-height: 1; white-space: nowrap; pointer-events: none }
+.track a.here ~ .planets i { box-shadow: 0 0 0 2px #000, 0 0 18px currentColor }
+.track.mini { --p: 7px; --reach: 9px; container-type: normal; flex: none; grid-template-columns: repeat(var(--cols), 9px); align-self: center; padding: 0; visibility: hidden; opacity: 0; transition: opacity .2s, visibility .2s }
+.mini.on { visibility: visible; opacity: 1 }
+.track.mini a { border-width: 1px; box-shadow: none }
+.mini .step { display: none }
 .track .off { opacity: .2 }
 
 .filter { display: flex; flex-wrap: wrap; gap: 10px; margin-left: auto }
@@ -92,10 +101,11 @@ fieldset { display: flex; margin: 0; padding: 0; border: 0 }
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 460px), 1fr)); gap: 28px }
 .three { grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)) }
 .card { display: flex; flex-direction: column; padding: 24px 26px 18px; border: 3px solid var(--c); border-radius: 26px; background: linear-gradient(165deg, color-mix(in srgb, var(--c) 38%, #000), var(--card) 190px); box-shadow: 0 0 34px -10px var(--c) }
-.card:target { box-shadow: 0 0 60px -4px var(--c) }
+.card { transition: box-shadow .2s }
+.card.here { box-shadow: 0 0 64px -6px var(--c) }
 .card > header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 2px 16px }
 .card > header :is(h2, h3) { font-size: 27px; line-height: 1.25 }
-:is(.card > header h3, .collab > header h2):not(#_) { font-family: Quicksand, Jua, sans-serif; font-weight: 700 }
+:is(.card > header h3, .collab > header h2):not(#_) { letter-spacing: 0; font-family: Quicksand, Jua, sans-serif; font-weight: 700 }
 .stars { color: var(--c); font-size: 18px; letter-spacing: 2px; white-space: nowrap }
 .stars i { opacity: .28 }
 .req { display: flex; flex-wrap: wrap; gap: 0 12px; margin-top: 4px }
@@ -119,7 +129,7 @@ a.chip:hover { background: var(--k); color: #000 }
 .collab > section { display: grid; gap: 14px; margin-top: 22px; padding-top: 22px; border-top: 1px solid var(--line) }
 .collab > .reward { margin-top: 24px }
 .level-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px }
-.level-head h3 { flex: 1 1 260px; font-size: 21px; line-height: 1.35 }
+.level-head h3 { font-family: Quicksand, Jua, sans-serif; flex: 1 1 260px; font-size: 21px; line-height: 1.35 }
 .label { color: var(--dim); font-size: 14px }
 .row { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 14px }
 .row p { display: flex; flex-wrap: wrap; align-content: start; align-items: baseline; gap: 0 8px }
@@ -147,17 +157,17 @@ a.chip:hover { background: var(--k); color: #000 }
 #chart .here { fill: #fff; filter: drop-shadow(0 0 10px #fff) }
 .exp-table { display: grid; grid-template-columns: repeat(10, 1fr) }
 .exp-table li { display: grid; margin: -2px 0 0 -2px; padding: 9px 14px; border: 2px solid #ffffff2e; line-height: 1.4; font-variant-numeric: tabular-nums }
-.exp-table b { font: 700 22px Quicksand, sans-serif }
+.exp-table b { font-size: 21px }
 .exp-table .now { z-index: 1; background: #b4a7d6; border-color: #b4a7d6; color: #000; box-shadow: 0 0 26px #b4a7d6 }
 .commands { display: grid; grid-template-columns: 1fr 1fr; gap: 20px }
 .commands div { padding: 20px 24px; border: 2px solid var(--line); border-radius: 20px }
-.commands dt { font: 700 24px Quicksand, sans-serif }
+.commands dt { font-size: 22px; font-weight: 900 }
 .commands dd { color: var(--dim) }
 
 .tiers { display: grid; grid-template-columns: repeat(4, 1fr) }
 .tiers li { display: grid; align-content: start; gap: 12px; margin-left: -3px; padding: 22px; border: 3px solid var(--c); background: linear-gradient(165deg, color-mix(in srgb, var(--c) 38%, #000), #060606 80%); box-shadow: 0 0 30px -10px var(--c) }
 .tiers li:nth-child(2) { margin-top: 36px } .tiers li:nth-child(3) { margin-top: 72px } .tiers li:nth-child(4) { margin-top: 108px }
-.tiers i { color: #000; -webkit-text-stroke: 3px var(--c); font: 700 112px/1 Quicksand, 'Noto Sans KR', sans-serif; filter: drop-shadow(0 0 10px var(--c)) }
+.tiers i { color: #000; -webkit-text-stroke: 3px var(--c); font: 900 112px/1 'Noto Sans KR', sans-serif; filter: drop-shadow(0 0 10px var(--c)) }
 .tiers b { color: var(--c); font-size: 20px }
 .elevation { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 24px; padding: 26px; border: 2px solid var(--line); border-radius: 26px }
 .elevation > div { flex: 1 1 420px }
@@ -186,6 +196,7 @@ a.chip:hover { background: var(--k); color: #000 }
   .forms, .commands { grid-template-columns: minmax(0, 1fr); gap: 12px }
   .track { --p: 14px }
   .track a { border-width: 2px }
+  .step { padding-bottom: 4px; font-size: 13px }
   .grid { gap: 20px }
   .card { padding: 18px 16px 14px; border-radius: 22px }
   .card > header :is(h2, h3) { font-size: 23px }
@@ -201,6 +212,7 @@ a.chip:hover { background: var(--k); color: #000 }
   .exp-table { grid-template-columns: repeat(3, 1fr) }
   .tiers i { font-size: 72px }
   .tiers li { padding: 16px }
+  .tiers b { font-size: 17px }
   footer { flex-direction: column }
 }
 @media (prefers-reduced-motion: reduce) {

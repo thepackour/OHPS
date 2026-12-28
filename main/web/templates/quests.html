@@ -20,9 +20,12 @@
     <p>{{ t('특별한 주제를 가진 목표를 달성하여 한손 플레이를 재미 있게 즐기세요!', 'Enjoy one-handed play accomplishing the goals with a special theme!') }}</p>
     {{ form_link(links.quest_form, '퀘스트 영상 제출', 'Quest Video Submission') }}
   </div>
-  <nav class="track" id="track" style="--cols: {{ track.cols }}; --rows: {{ track.rows }}">
+  <nav class="track big" id="track" style="--cols: {{ track.cols }}; --rows: {{ track.rows }}">
     {% for tile in track.tiles %}
-    <a class="c-{{ tile.quest.color }}" href="#quest-{{ tile.quest.id }}" style="grid-area: {{ track.rows + 1 - tile.row }} / {{ tile.col }}" title="{{ tile.quest.name }}" aria-label="{{ tile.quest.name }}"></a>
+    <a class="c-{{ tile.quest.color }}" href="#quest-{{ tile.quest.id }}" style="grid-area: {{ track.rows + 1 - tile.row }} / {{ tile.col }}" data-name="{{ tile.quest.name }}" aria-label="{{ tile.quest.name }}"></a>
+    {% endfor %}
+    {% for step in track.steps %}
+    <span class="step" style="grid-area: {{ track.rows + 1 - step.row }} / {{ step.col }}" aria-hidden="true">★{{ step.stars }}</span>
     {% endfor %}
     {{ planets() }}
   </nav>
@@ -68,35 +71,84 @@
 {% block script %}
 <script>
 {
-  // 타일 위에 올리면 행성이 그 타일로 옮겨 간다
-  const track = document.getElementById('track'), planets = track.querySelector('.planets');
-  const land = tile => {
-    planets.style.left = tile.offsetLeft + tile.offsetWidth / 2 + 'px';
-    planets.style.top = tile.offsetTop + tile.offsetHeight / 2 + 'px';
+  // 타일 하나가 퀘스트 하나, 층 하나가 난이도 하나다. 행성은 지금 보고 있는 퀘스트의 타일에 있다.
+  // 큰 길이 화면에서 사라지면 같은 길이 위쪽 메뉴에 작게 나온다
+  const big = document.getElementById('track');
+  const mini = document.createElement('div');
+  mini.append(...big.cloneNode(true).childNodes);
+  mini.style.cssText = big.style.cssText;
+  mini.className = 'track mini';
+  mini.setAttribute('aria-hidden', 'true');
+  for (const a of mini.querySelectorAll('a')) a.tabIndex = -1;
+  document.querySelector('.lang').before(mini);
+  const tracks = [big, mini].map(el => ({ el, tiles: [...el.querySelectorAll('a')], planets: el.querySelector('.planets') }));
+
+  const cards = [...document.querySelectorAll('#quests .card')].map((el, i) => ({
+    el, i, text: [...el.querySelectorAll('h3, .song')].map(e => e.textContent).join(' ').toLowerCase()
+  }));
+
+  let at = 0, target = 0, timer = null;
+  const place = () => {
+    for (const { tiles, planets } of tracks) {
+      const tile = tiles[at];
+      if (!tile) continue;
+      tiles.forEach((t, i) => t.classList.toggle('here', i === at));
+      planets.style.left = tile.offsetLeft + tile.offsetWidth / 2 + 'px';
+      planets.style.top = tile.offsetTop + tile.offsetHeight / 2 + 'px';
+    }
+    for (const { el, i } of cards) el.classList.toggle('here', i === at);
   };
-  const tiles = [...track.querySelectorAll('a')];
-  let current = tiles[0];
-  for (const tile of tiles)
-    for (const type of ['pointerenter', 'focus']) tile.addEventListener(type, () => land(current = tile));
-  if (current) new ResizeObserver(() => land(current)).observe(track);
+  // 길을 건너뛰지 않고 한 칸씩 지나간다
+  const walk = () => {
+    if (at === target) { timer = null; return; }
+    at += Math.sign(target - at);
+    place();
+    timer = setTimeout(walk, 60);
+  };
+  const go = i => { target = i; if (!timer) walk(); };
+
+  const visible = () => cards.filter(c => !c.el.hidden);
+  // 타일로 고른 퀘스트. 직접 스크롤하면 풀린다
+  let chosen = null;
+  for (const type of ['wheel', 'touchmove', 'keydown']) addEventListener(type, () => { chosen = null; }, { passive: true });
+  const look = () => {
+    mini.classList.toggle('on', big.getBoundingClientRect().bottom < 60);
+    // 화면 위쪽 1/3 지점에 걸친 첫 퀘스트
+    const line = innerHeight / 3;
+    const near = visible().filter(c => c.el.getBoundingClientRect().bottom > line);
+    const card = near.find(c => c.i === chosen && c.el.getBoundingClientRect().top < innerHeight * .9) || near[0];
+    if (card) go(card.i);
+  };
+  let queued = false;
+  addEventListener('scroll', () => {
+    if (queued) return;
+    queued = true;
+    requestAnimationFrame(() => { queued = false; look(); });
+  }, { passive: true });
+  for (const { el, i } of cards) el.addEventListener('pointermove', () => go(i));
+  new ResizeObserver(place).observe(big);
+  new ResizeObserver(place).observe(mini);
 
   const form = document.getElementById('filter');
-  const cards = [...document.querySelectorAll('#quests .card')].map((el, i) => ({
-    el, tile: tiles[i], text: [...el.querySelectorAll('h3, .song')].map(e => e.textContent).join(' ').toLowerCase()
-  }));
   const apply = () => {
     const words = form.search.value.toLowerCase().split(/\s+/).filter(Boolean);
     const stars = [...form.querySelectorAll(':checked')].map(e => e.value);
-    for (const { el, tile, text } of cards) {
+    for (const { el, i, text } of cards) {
       el.hidden = !(words.every(w => text.includes(w)) && (!stars.length || stars.includes(el.dataset.stars)));
-      tile.classList.toggle('off', el.hidden);
+      for (const { tiles } of tracks) tiles[i].classList.toggle('off', el.hidden);
     }
+    look();
   };
-  // 걸러진 퀘스트의 타일을 누르면 필터를 풀고 그 퀘스트로 간다
-  track.addEventListener('click', e => { if (e.target.classList.contains('off')) { form.reset(); apply(); } });
+  for (const { tiles } of tracks) tiles.forEach((tile, i) => tile.addEventListener('click', () => {
+    // 걸러진 퀘스트의 타일을 누르면 필터를 풀고 그 퀘스트로 간다
+    if (cards[i].el.hidden) { form.reset(); apply(); }
+    chosen = i;
+    go(i);
+  }));
   form.hidden = false;
   form.addEventListener('input', apply);
   form.addEventListener('submit', e => e.preventDefault());
+  place();
   apply();
 }
 </script>
