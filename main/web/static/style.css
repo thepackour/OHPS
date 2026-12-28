@@ -84,12 +84,10 @@ footer { display: flex; justify-content: space-between; gap: 24px; padding-block
 .chart:is(:hover, :focus-visible) { opacity: 1 }
 .chart.off { opacity: .16 }
 .chart.here { --edge: color-mix(in srgb, var(--c) 45%, #fff); --fill: color-mix(in srgb, var(--c) 78%, #000); opacity: 1; filter: drop-shadow(0 0 .45px var(--c)) }
-/* 타일 폭보다 작은 원. use 안에는 바깥 선택자가 닿지 않아 클래스 하나로만 쓴다 */
-.icon { pointer-events: none; fill: #fff }
-.rabbit { --i: #e5483b } .snail { --i: #2f86e6 } .twirl { --i: #9a4fe0 }
-.disc { fill: var(--i) }
-.coil { fill: none; stroke: var(--i); stroke-width: 2.4 }
-.arm { fill: none; stroke: #fff; stroke-width: 2.6; stroke-linecap: round }
+/* 빨라지는 타일, 느려지는 타일, 회전 방향이 바뀌는 타일 */
+.rabbit { --m: #ff3b30 } .snail { --m: #2389ff } .twirl { --m: #a24bff }
+.chart :is(.rabbit, .snail, .twirl) { --edge: var(--m); --fill: color-mix(in srgb, var(--m) 55%, #000) }
+.chart.here :is(.rabbit, .snail, .twirl) { --edge: color-mix(in srgb, var(--m) 45%, #fff); --fill: var(--m) }
 .track .name { display: block; width: fit-content; margin: 6px auto 0; padding: 6px 18px; border-radius: 12px; background: #fff; color: #000; font: 700 18px/1.5 Quicksand, Jua, sans-serif; text-decoration: none; white-space: nowrap }
 .mini { flex: none; width: 150px; height: 50px; visibility: hidden; opacity: 0; transition: opacity .2s, visibility .2s }
 .mini.on { visibility: visible; opacity: 1 }

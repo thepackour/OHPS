@@ -16,7 +16,7 @@
 {% macro tiles(tiles, class='tiles') %}
 <g class="{{ class }}">
   {% for tile in tiles|reverse %}
-  <g{% if tile.shape %} class="{{ tile.shape }}"{% endif %}><path class="edge" d="{{ tile.edge }}"/><path class="fill" d="{{ tile.fill }}"/></g>
+  <g class="{{ tile.shape or '' }} {{ tile.mark or '' }}"><path class="edge" d="{{ tile.edge }}"/><path class="fill" d="{{ tile.fill }}"/></g>
   {% endfor %}
 </g>
 {% endmacro %}
@@ -29,17 +29,11 @@
   </div>
   <nav class="track" id="track">
     <svg viewBox="{{ track.box|join(' ') }}">
-      <defs>
-        <g id="rabbit"><circle class="disc" r="12"/><path transform="translate(0 .5) scale(.62)" d="M-6 -2C-2 -5 1 -4 3 -3C0 -6 -4 -9 -3 -12C0 -13 4 -9 6 -6C5 -9 5 -12 7 -13C10 -12 10 -8 9 -5C12 -4 13 -1 12 1C11 3 8 3 6 3C7 5 7 7 6 8H9C11 8 11 11 9 11H-7C-11 11 -12 7 -11 4C-13 4 -14 1 -12 0C-10 -1 -9 0 -9 1C-8 0 -7 -1 -6 -2Z"/></g>
-        <g id="snail"><circle class="disc" r="12"/><g transform="translate(0 -1) scale(.62)"><path d="M-13 11C-13 8 -10 8 -8 8H4C6 8 6 6 6 4V-1L4 -7L6 -8L8 -2H9L11 -8L13 -7L12 -1C13 1 13 4 12 7C11 10 9 11 6 11Z"/><circle cx="-3" cy="0" r="8"/><path class="coil" d="M-3 0a2 2 0 0 1 3 1a4 4 0 0 1 -7 1a5 5 0 0 1 4 -7"/></g></g>
-        <g id="twirl"><circle class="disc" r="12"/><path class="arm" d="M0.0 0.0L0.8 0.4L1.1 1.2L0.8 2.2L-0.2 3.0L-1.7 3.2L-3.3 2.6L-4.6 1.2L-5.3 -0.8L-5.0 -3.1L-3.6 -5.3L-1.3 -6.9L1.7 -7.4L4.8 -6.5L7.4 -4.3M-0.0 0.0L-0.8 -0.4L-1.1 -1.2L-0.8 -2.2L0.2 -3.0L1.7 -3.2L3.3 -2.6L4.6 -1.2L5.3 0.8L5.0 3.1L3.6 5.3L1.3 6.9L-1.7 7.4L-4.8 6.5L-7.4 4.3"/></g>
-      </defs>
       {% for chart in track.charts|reverse %}
       <a class="chart c-{{ chart.quest.color }}{% if chart.effect %} {{ chart.effect }}{% endif %}" href="#quest-{{ chart.quest.id }}" data-id="{{ chart.quest.id }}" data-box="{{ chart.box|join(' ') }}" aria-label="{{ chart.quest.name }}">
         <title>{{ chart.quest.name }}</title>
         <path class="hit" d="{{ chart.line }}"/>
         {{ tiles(chart.tiles) }}
-        {% for icon in chart.icons %}<use class="icon {{ icon.kind }}" href="#{{ icon.kind }}" transform="translate({{ icon.x }} {{ icon.y }}) scale({{ '-' if icon.flip }}.0175 .0175)"/>{% endfor %}
         {% if chart.effect == 'glitch' %}{{ tiles(chart.tiles, 'ghost') }}{{ tiles(chart.tiles, 'ghost') }}{% endif %}
       </a>
       {% endfor %}
