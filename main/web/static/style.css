@@ -33,9 +33,8 @@ main { display: grid; grid-template-columns: minmax(0, 1fr); gap: 72px; padding-
 main > section { display: grid; gap: 22px }
 footer { display: flex; justify-content: space-between; gap: 24px; padding-block: 28px 44px; color: var(--dim); font-size: 14px }
 
-.button { display: inline-grid; justify-self: start; gap: 1px; padding: 13px 26px; border-radius: 18px; background: #fff; color: #000; line-height: 1.35; text-decoration: none; box-shadow: 0 0 26px -6px #fff; transition: transform .15s, box-shadow .15s }
+.button { display: inline-grid; justify-self: start; gap: 1px; padding: 11px 24px; border-radius: 18px; background: #fff; color: #000; line-height: 1.35; text-decoration: none; box-shadow: 0 0 26px -6px #fff; transition: transform .15s, box-shadow .15s }
 .button:hover { transform: translateY(-2px); box-shadow: 0 0 36px -2px #fff }
-.button span { font-size: 14px }
 .discord { background: #7289da; box-shadow: 0 0 30px -4px #7289da; padding-block: 16px }
 .discord:hover { box-shadow: 0 0 40px #7289da }
 
@@ -51,7 +50,7 @@ footer { display: flex; justify-content: space-between; gap: 24px; padding-block
 .steps a:nth-child(2) { translate: 0 -32px } .steps a:nth-child(3) { translate: 0 -64px } .steps a:nth-child(4) { translate: 0 -96px }
 .steps a:hover { background: var(--c); color: #000 }
 .forms { grid-template-columns: 1fr 1fr }
-.forms .button { justify-self: stretch; padding: 20px 26px; background: none; color: #fff; box-shadow: inset 0 0 0 2px #fff, 0 0 26px -10px #fff }
+.forms .button { justify-self: stretch; padding: 18px 24px; background: none; color: #fff; box-shadow: inset 0 0 0 2px #fff, 0 0 26px -10px #fff }
 .forms .button:hover { background: #fff; color: #000 }
 .forms b { font-size: 19px }
 

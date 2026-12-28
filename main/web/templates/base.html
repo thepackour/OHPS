@@ -4,7 +4,7 @@
 {% elif level.link_label %}<span class="chip official">{{ level.link_label }}</span>{% endif %}
 {%- endmacro %}
 {% macro stars(n) %}<span class="stars" role="img" aria-label="{{ n }}/5">{{ '★' * n }}<i>{{ '★' * (5 - n) }}</i></span>{% endmacro %}
-{% macro form_link(href, ko, en) %}<a class="button" href="{{ href }}" target="_blank" rel="noopener"><b>{{ t(ko, en) }}</b><span>{{ t('구글 폼 링크', 'Google form link') }}</span></a>{% endmacro %}
+{% macro form_link(href, ko, en) %}<a class="button" href="{{ href }}" target="_blank" rel="noopener"><b>{{ t(ko, en) }}</b></a>{% endmacro %}
 <!DOCTYPE html>
 <html lang="{{ lang }}">
 <head>
