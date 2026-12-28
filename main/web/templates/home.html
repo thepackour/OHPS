@@ -1,0 +1,28 @@
+{% extends 'base.html' %}
+{% block title %}OHPS: One Hand Players Square{% endblock %}
+{% block main %}
+<section class="hero">
+  <div>
+    <h1>{{ t('얼불춤을 한 손으로', 'ADOFAI with one hand') }}</h1>
+    {% if lang == 'ko' %}
+    <p>OHPS는 “One Hand Players Square”의 약자로, 얼불춤을 한 손으로 즐기는 유저들을 위한 서버입니다. 기존에 한손 유저가 아니었어도 한손 플레이에 입문할 수 있도록 여러 콘텐츠를 제공하고 있습니다.</p>
+    {% else %}
+    <p>OHPS stands for “One Hand Players Square”, a server for those who enjoy ADOFAI with one hand. It offers content that helps anyone get started, even if you have never played one-handed before.</p>
+    {% endif %}
+    <a class="button discord" href="{{ links.discord }}" target="_blank" rel="noopener">{{ t('디스코드 서버 참가', 'Join the Discord server') }}</a>
+  </div>
+  <img src="/static/logo.webp" width="960" height="960" alt="One Hand Players Square">
+</section>
+<nav class="tiles" aria-label="{{ t('콘텐츠', 'Contents') }}">
+  <a class="c-red" href="{{ base }}/quests"><b>{{ t('퀘스트', 'Quest') }}</b><span>{{ t('특별한 주제를 가진 목표를 달성하여 한손 플레이를 재미있게 즐기세요!', 'Enjoy one-handed play by accomplishing goals with a special theme!') }}</span></a>
+  <a class="c-yellow" href="{{ base }}/collab"><b>{{ t('합동 퀘스트', 'Collab quest') }}</b><span>{{ t('파트를 하나씩 맡아 완성본 영상을 함께 만듭니다.', 'Take one part each and complete a full video together.') }}</span></a>
+  <a class="c-green" href="{{ base }}/levels"><b>{{ t('레벨 & 경험치', 'Level & EXP') }}</b><span>{{ t('콘텐츠를 수행하면 경험치를 얻고 레벨이 오릅니다.', 'Complete content to earn EXP and level up.') }}</span></a>
+  <a class="c-blue" href="{{ base }}/tiers"><b>{{ t('티어', 'Tier') }}</b><span>{{ t('한손 플레이 실력에 따라 배정되는, 레벨과는 별개의 시스템입니다.', 'Assigned by one-handed skill, separate from the level system.') }}</span></a>
+</nav>
+<section class="forms">
+  <h2>{{ t('영상 제출', 'Submit a video') }}</h2>
+  <a class="button" href="{{ links.quest_form }}" target="_blank" rel="noopener">{{ t('퀘스트 영상 제출', 'Quest video') }}</a>
+  <a class="button" href="{{ links.tier_form }}" target="_blank" rel="noopener">{{ t('티어 승급 영상 제출', 'Tier elevation video') }}</a>
+  <small>{{ t('구글 폼으로 연결됩니다.', 'Opens a Google form.') }}</small>
+</section>
+{% endblock %}

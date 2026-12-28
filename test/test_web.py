@@ -1,0 +1,100 @@
+import json
+import os
+import sqlite3
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import unittest
+import urllib.error
+import urllib.request
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+PAGES = ('/', '/quests', '/collab', '/levels', '/tiers')
+
+
+class WebTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        import uvicorn
+        from main.web import app, data
+        tmp = tempfile.TemporaryDirectory()
+        cls.addClassCleanup(tmp.cleanup)
+        subprocess.run([sys.executable, '-c', 'import main.db'], cwd=ROOT, check=True, capture_output=True,
+                       env={**os.environ, 'OHPS_DATA_DIR': tmp.name, 'PYTHONIOENCODING': 'utf-8'})
+        cls.data = data
+        cls.db_path = os.path.join(tmp.name, 'ohps.db')
+        cls.event_path = os.path.join(tmp.name, 'event_quest_info.json')
+        data.DB_PATH, data.EVENT_QUEST_INFO_PATH = cls.db_path, cls.event_path
+
+        cls.server = uvicorn.Server(uvicorn.Config(app.app, port=0, log_level='error'))
+        thread = threading.Thread(target=cls.server.run)
+        thread.start()
+        cls.addClassCleanup(thread.join)
+        cls.addClassCleanup(setattr, cls.server, 'should_exit', True)
+        deadline = time.time() + 10
+        while not cls.server.started and time.time() < deadline: time.sleep(0.05)
+        cls.port = cls.server.servers[0].sockets[0].getsockname()[1]
+
+    def get(self, path):
+        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+        try:
+            with opener.open(f'http://127.0.0.1:{self.port}{path}') as res: return res.status, res.read().decode()
+        except urllib.error.HTTPError as e:
+            with e: return e.code, e.read().decode()
+
+    def execute(self, sql):
+        con = sqlite3.connect(self.db_path)
+        con.executescript(sql)
+        con.close()
+
+    def test_pages_in_both_languages(self):
+        for page in PAGES:
+            for prefix, lang in (('', 'ko'), ('/en', 'en')):
+                with self.subTest(prefix + page):
+                    status, html = self.get(prefix + page)
+                    self.assertEqual(status, 200)
+                    self.assertIn(f'<html lang="{lang}">', html)
+
+    def test_quests_follow_db(self):
+        self.execute("UPDATE quests SET name = '<b>바뀐 이름' WHERE id = 1")
+        self.addCleanup(self.execute, "UPDATE quests SET name = 'It''s beginning!' WHERE id = 1")
+        html = self.get('/quests')[1]
+        self.assertIn('&lt;b&gt;바뀐 이름', html)
+        self.assertNotIn('DU;ETude', html)
+        self.assertEqual(html.count('<article'), 18)
+
+    def test_open_event_is_shown(self):
+        with open(self.event_path, encoding='utf-8') as f: info = json.load(f)
+        self.addCleanup(self.write_event, info)
+        self.write_event({**info, 'open': True})
+        self.assertIn('DU;ETude', self.get('/quests')[1])
+
+    def write_event(self, info):
+        with open(self.event_path, 'w', encoding='utf-8') as f: json.dump(info, f)
+
+    def test_collab_progress(self):
+        self.execute("""
+        INSERT INTO level_clears (id, user_id, level_id) VALUES (1, '1', 26);
+        INSERT INTO collab_quest_progress (level_clear_id, part, video) VALUES (1, '2-A-3', '');
+        """)
+        self.addCleanup(self.execute, 'DELETE FROM collab_quest_progress; DELETE FROM level_clears')
+        quest = self.data.get_collab_quests()[0]
+        done = [(n, row['name'], k) for n, level in enumerate(quest['levels'], 1) for row in level['rows']
+                for k, tile in enumerate(row['tiles'], 1) if tile['done']]
+        self.assertEqual(done, [(2, 'A', 3)])
+
+    def test_exp_matches_bot(self):
+        from main.calc import minEXP
+        self.assertEqual([self.data.min_exp(n) for n in range(1, 61)], [int(minEXP(n)) for n in range(1, 61)])
+
+    def test_missing_db(self):
+        self.data.DB_PATH = self.db_path + '.none'
+        self.addCleanup(setattr, self.data, 'DB_PATH', self.db_path)
+        self.assertEqual(self.get('/quests')[0], 503)
+        self.assertEqual(self.get('/')[0], 200)
+
+
+if __name__ == '__main__':
+    unittest.main()

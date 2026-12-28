@@ -1,0 +1,51 @@
+{% extends 'base.html' %}
+{% block title %}{{ t('레벨 & 경험치', 'Level & EXP') }} | OHPS{% endblock %}
+{% block main %}
+<div class="title"><div><h1>{{ t('레벨 & 경험치', 'Level & EXP') }}</h1>
+  <p>{{ t('퀘스트나 이벤트 등의 콘텐츠를 완료하면 보상으로 경험치를 얻고, 경험치가 쌓이면 레벨이 오릅니다.', 'Complete content such as quests or events to earn EXP. Your level rises as your EXP grows.') }}</p></div></div>
+<div class="split">
+  <section class="calc c-blue">
+    <h2>{{ t('레벨 계산기', 'Level calculator') }}</h2>
+    <label for="exp">{{ t('내 총 경험치', 'Your total EXP') }}</label>
+    <input id="exp" type="number" inputmode="numeric" min="0" max="999999999" step="1" value="500">
+    <output for="exp">
+      <strong id="level"></strong>
+      <span class="bar"><i id="bar"></i></span>
+      <span id="left"></span>
+    </output>
+    <p class="formula">Level = ⌊ log<sub>1.2</sub>(0.012 × EXP + 1.2) ⌋</p>
+    <h2>{{ t('봇 명령어', 'Bot commands') }}</h2>
+    <dl>
+      <dt><code>/level</code></dt><dd>{{ t('입력한 레벨에 관한 정보를 보여줍니다.', 'Shows the info about the level you typed.') }}</dd>
+      <dt><code>/rank</code></dt><dd>{{ t('서버 내 레벨 순위를 보여줍니다.', 'Shows the level leaderboard in the server.') }}</dd>
+    </dl>
+  </section>
+  <section>
+    <h2>{{ t('레벨별 최소 경험치', 'Minimum EXP by level') }}</h2>
+    <ol class="exp-table" id="table">
+      {% for level, exp in table %}<li data-level="{{ level }}"><b>{{ level }}</b><span>{{ '{:,}'.format(exp) }}</span></li>{% endfor %}
+    </ol>
+  </section>
+</div>
+{% endblock %}
+{% block script %}
+<script>
+{
+  const $ = id => document.getElementById(id);
+  const minExp = n => Math.ceil((Math.pow(1.2, n) - 1.2) / 0.012 - 1e-6);
+  const format = n => n.toLocaleString('{{ lang }}');
+  const update = () => {
+    const exp = Math.min(Math.max(Math.floor(+$('exp').value) || 0, 0), 999999999);
+    let level = 1;
+    while (minExp(level + 1) <= exp) level++;
+    const from = minExp(level), to = minExp(level + 1);
+    $('level').textContent = '{{ t("레벨 ", "Level ") }}' + level;
+    $('bar').style.width = (exp - from) / (to - from) * 100 + '%';
+    $('left').textContent = {% if lang == 'ko' %}`다음 레벨까지 ${format(to - exp)} EXP`{% else %}`${format(to - exp)} EXP to the next level`{% endif %};
+    for (const li of $('table').children) li.classList.toggle('now', +li.dataset.level === level);
+  };
+  $('exp').addEventListener('input', update);
+  update();
+}
+</script>
+{% endblock %}

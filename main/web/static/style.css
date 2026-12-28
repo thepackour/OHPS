@@ -1,0 +1,139 @@
+/* 색은 OHPS Info 시트에서 가져왔다: 퀘스트 머리글의 파스텔 10색, 링크 버튼 색, 디스코드 색 */
+:root {
+  color-scheme: dark;
+  --bg: #000; --card: #161616; --line: #333; --ink: #f3f3f3; --dim: #b7b7b7; --c: #ccc;
+}
+.c-red { --c: #ea9999 } .c-orange { --c: #f9cb9c } .c-yellow { --c: #ffe599 } .c-green { --c: #b6d7a8 }
+.c-teal { --c: #a2c4c9 } .c-blue { --c: #a4c2f4 } .c-sky { --c: #9fc5e8 } .c-purple { --c: #b4a7d6 }
+.c-pink { --c: #d5a6bd } .c-brick { --c: #dd7e6b } .c-grey { --c: #ccc }
+
+* { box-sizing: border-box; min-width: 0 }
+[hidden] { display: none !important }
+html { scroll-padding-top: 80px }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.6 'Noto Sans KR', system-ui, sans-serif; word-break: keep-all; overflow-wrap: anywhere }
+a { color: inherit }
+h1, h2, h3, p, ul, ol, dl, dd { margin: 0; padding: 0 }
+ul, ol { list-style: none }
+h1 { font-size: clamp(32px, 5vw, 48px); line-height: 1.15 }
+h2 { font-size: 22px; line-height: 1.3 }
+small { font-size: 14px; font-weight: 400; color: var(--dim) }
+:focus-visible { outline: 3px solid #fff; outline-offset: 2px }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
+
+.site, main, footer { max-width: 1240px; margin-inline: auto; padding-inline: max(16px, 3vw) }
+.site { display: flex; flex-wrap: wrap; align-items: center; column-gap: 24px; padding-block: 10px }
+.brand, .site nav a, .lang { display: flex; align-items: center; min-height: 44px; text-decoration: none }
+.brand { font: 700 26px Quicksand, sans-serif; text-shadow: 0 0 12px #fff9 }
+.site nav { display: flex; gap: 20px; flex: 1 }
+.site nav a { color: var(--dim); border-bottom: 2px solid transparent; white-space: nowrap }
+.site nav a:hover, .site nav [aria-current] { color: #fff }
+.site nav [aria-current] { border-color: #fff }
+.lang { color: var(--dim) }
+main { display: grid; grid-template-columns: minmax(0, 1fr); gap: 40px; padding-block: 24px 64px }
+footer { display: flex; justify-content: space-between; gap: 24px; padding-block: 24px 40px; border-top: 1px solid var(--line); color: var(--dim); font-size: 14px }
+
+.button { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 8px 22px; border-radius: 24px; background: #fff; color: #000; font-weight: 700; text-decoration: none }
+.button:hover { background: #d9d9d9 }
+.discord { background: #7289da; color: #000 }
+.discord:hover { background: #8ea1e1 }
+
+.hero { display: grid; grid-template-columns: 1fr 1fr; align-items: center; gap: 24px }
+.hero > div { display: grid; gap: 20px; justify-items: start }
+.hero p { max-width: 34em; font-size: 17px }
+.hero img { width: 100%; height: auto }
+.tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px }
+.tiles a { display: grid; gap: 6px; align-content: start; padding: 20px; border-radius: 12px; background: var(--c); color: #000; text-decoration: none }
+.tiles a:hover { background: color-mix(in srgb, var(--c), #fff 30%) }
+.tiles b { font-size: 21px }
+.tiles span { font-size: 15px }
+.forms { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 20px; border-radius: 12px; background: #434343 }
+.forms h2 { margin-right: auto }
+.forms small { color: #eee }
+
+.title { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: 20px }
+.title > div { flex: 1 1 320px; display: grid; gap: 10px }
+.title p { max-width: 46em; color: var(--dim) }
+main > section { display: grid; gap: 16px }
+.empty { padding: 18px; border-radius: 12px; background: var(--card); color: var(--dim) }
+
+.filter { display: flex; flex-wrap: wrap; gap: 12px }
+input[type=search], input[type=number] { min-height: 48px; padding: 8px 16px; border: 1px solid #666; border-radius: 12px; background: var(--card); color: var(--ink); font: inherit }
+.filter > input { flex: 1 1 260px }
+.filter fieldset { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; border: 0 }
+.filter legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
+.filter label { position: relative }
+.filter label input { position: absolute; inset: 0; opacity: 0; cursor: pointer }
+.filter label span { display: grid; place-items: center; min-width: 48px; min-height: 48px; padding-inline: 10px; border-radius: 12px; background: #2b2b2b }
+.filter :checked + span { background: #fff; color: #000; font-weight: 700 }
+.filter :focus-visible + span { outline: 3px solid #fff; outline-offset: 2px }
+
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 480px), 1fr)); gap: 16px }
+.quest { display: flex; flex-direction: column; border-radius: 12px; background: var(--card); overflow: hidden }
+.quest > header { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 18px; background: var(--c); color: #000; font-weight: 700 }
+.quest > header :is(h2, h3) { font-size: 20px; line-height: 1.3 }
+.stars { white-space: nowrap; letter-spacing: 1px }
+.req { display: flex; flex-wrap: wrap; gap: 4px 14px; padding: 9px 18px; background: color-mix(in srgb, var(--c) 20%, var(--card)) }
+.req b { color: var(--c) }
+.req a { margin-left: auto; color: var(--c) }
+.desc { padding: 14px 18px 4px }
+.levels { flex: 1; padding: 6px 18px }
+.levels li { display: grid; grid-template-columns: minmax(0, 1fr) auto 92px; align-items: center; gap: 12px; min-height: 58px; padding-block: 6px; border-bottom: 1px solid var(--line) }
+.levels li:last-child { border: 0 }
+.song { line-height: 1.4 }
+:is(.song, .level-head) small { display: block }
+.exp { white-space: nowrap; font-variant-numeric: tabular-nums }
+.chip { grid-column: -2; display: grid; place-items: center; min-height: 40px; min-width: 92px; padding-inline: 8px; border-radius: 8px; color: #000; font-size: 14px; font-weight: 700; text-decoration: none }
+.youtube { background: #e06666 } .workshop { background: #6fa8dc } .download { background: #6d9eeb }
+a.chip:hover { filter: brightness(1.15) }
+.official { background: none; border: 1px solid #f6b26b; color: #f6b26b }
+.reward { display: flex; justify-content: space-between; padding: 12px 18px; border-top: 1px solid var(--line) }
+.reward b { color: var(--c) }
+
+.collab > section { display: grid; gap: 14px; padding: 18px; border-bottom: 1px solid var(--line) }
+.collab > .reward { border: 0 }
+.level-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px }
+.level-head h3 { flex: 1 1 240px; font-size: 18px; line-height: 1.4 }
+.row p { margin-bottom: 6px }
+.row a { margin-left: 10px; color: var(--c) }
+.row ol { display: grid; grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); gap: 6px }
+.row li { display: flex; gap: 8px; padding: 6px 10px; border: 1px solid #555; border-radius: 8px; font-size: 14px; font-variant-numeric: tabular-nums; white-space: nowrap }
+.row li b { color: var(--c) }
+.row .done { background: var(--c); border-color: var(--c); color: #000 }
+.row .done b { color: #000 }
+.note { color: var(--dim) }
+
+.split { display: grid; grid-template-columns: 2fr 3fr; gap: 24px; align-items: start }
+.split > section { display: grid; gap: 14px }
+.calc { padding: 22px; border-radius: 12px; background: var(--card) }
+.calc input { width: 100%; font-size: 22px }
+.calc output { display: grid; gap: 8px }
+.calc strong { color: var(--c); font-size: 40px; line-height: 1.2 }
+.bar { height: 12px; border-radius: 6px; background: #434343; overflow: hidden }
+.bar i { display: block; height: 100%; background: var(--c) }
+.formula { font-family: Georgia, serif; color: var(--dim) }
+.calc h2 + dl { display: grid; gap: 4px }
+.calc dd { margin-bottom: 8px; color: var(--dim) }
+code { padding: 2px 8px; border-radius: 6px; background: #434343; font-size: 15px }
+.exp-table { display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(10, auto); grid-auto-flow: column; column-gap: 24px }
+.exp-table li { display: flex; justify-content: space-between; padding: 8px 10px; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums }
+.exp-table .now { background: #a4c2f4; color: #000; border-radius: 8px }
+
+.rules { padding: 20px; border-radius: 12px; background: #2b2b2b }
+.rules ul { padding-left: 20px; list-style: disc }
+
+@media (max-width: 900px) {
+  .tiles { grid-template-columns: 1fr 1fr }
+  .split { grid-template-columns: minmax(0, 1fr) }
+}
+@media (max-width: 600px) {
+  .site nav { order: 3; flex: 1 0 100%; justify-content: space-between; gap: 8px }
+  .brand { flex: 1 }
+  .hero { grid-template-columns: minmax(0, 1fr) }
+  .hero img { order: -1; width: min(100%, 340px); margin-inline: auto }
+  .levels li { grid-template-columns: minmax(0, 1fr) auto 84px; gap: 8px }
+  .chip { min-width: 84px }
+  .quest > header, .req, .levels, .desc, .reward { padding-inline: 14px }
+  .forms h2, .forms .button { width: 100% }
+  .exp-table { column-gap: 10px; font-size: 14px }
+  .exp-table li { padding-inline: 4px }
+}
