@@ -21,27 +21,10 @@
 </g>
 {% endmacro %}
 {% block main %}
-<div class="stage">
-  <div class="title">
-    <h1>{{ t('퀘스트', 'Quest') }}</h1>
-    <p>{{ t('특별한 주제를 가진 목표를 달성하여 한손 플레이를 재미 있게 즐기세요!', 'Enjoy one-handed play accomplishing the goals with a special theme!') }}</p>
-    {{ form_link(links.quest_form, '퀘스트 영상 제출', 'Quest Video Submission') }}
-  </div>
-  <nav class="track" id="track">
-    <svg viewBox="{{ track.box|join(' ') }}">
-      {% for chart in track.charts|reverse %}
-      <a class="chart c-{{ chart.quest.color }}{% if chart.effect %} {{ chart.effect }}{% endif %}" href="#quest-{{ chart.quest.id }}" data-id="{{ chart.quest.id }}" data-box="{{ chart.box|join(' ') }}" aria-label="{{ chart.quest.name }}">
-        <title>{{ chart.quest.name }}</title>
-        <path class="hit" d="{{ chart.line }}"/>
-        {{ tiles(chart.tiles) }}
-        {% if chart.effect == 'glitch' %}{{ tiles(chart.tiles, 'ghost') }}{{ tiles(chart.tiles, 'ghost') }}{% endif %}
-      </a>
-      {% endfor %}
-    </svg>
-    <button class="prev" type="button" aria-label="{{ t('이전 퀘스트', 'Previous quest') }}" hidden></button>
-    <button class="next" type="button" aria-label="{{ t('다음 퀘스트', 'Next quest') }}" hidden></button>
-    <a class="name" aria-live="polite" hidden></a>
-  </nav>
+<div class="title">
+  <h1>{{ t('퀘스트', 'Quest') }}</h1>
+  <p>{{ t('특별한 주제를 가진 목표를 달성하여 한손 플레이를 재미 있게 즐기세요!', 'Enjoy one-handed play accomplishing the goals with a special theme!') }}</p>
+  {{ form_link(links.quest_form, '퀘스트 영상 제출', 'Quest Video Submission') }}
 </div>
 
 <section>
@@ -63,14 +46,25 @@
   <div class="heading"><h2>{{ t('일반 퀘스트', 'Normal Quest') }}</h2><p>{{ t('시간 제한 없이 도전 가능', 'Can be tried without time limit') }}</p>
     <form class="filter" id="filter" role="search" hidden>
       <input id="search" type="search" autocomplete="off" aria-label="{{ t('퀘스트', 'Quest') }}">
-      <fieldset>
-        {% for n in range(1, 6) %}<label><input type="checkbox" name="stars" value="{{ n }}"><span>★{{ n }}</span></label>{% endfor %}
-      </fieldset>
+      <button id="toggle" type="button" aria-expanded="false" aria-controls="index" aria-label="{{ t('목록', 'List') }}"><i></i><i></i><i></i></button>
     </form>
   </div>
-  <div class="grid" id="quests">
+  <div class="index" id="index" hidden>
+    {% for n, group in quests|groupby('stars') %}
+    <section>
+      {{ stars(n) }}
+      <ul>
+        {% for quest in group %}
+        <li><a class="c-{{ quest.color }}" href="#quest-{{ quest.id }}">{{ quest.name }}<small hidden></small></a></li>
+        {% endfor %}
+      </ul>
+    </section>
+    {% endfor %}
+  </div>
+  <div class="beside" id="beside">
+  <div class="list" id="quests">
     {% for quest in quests %}
-    <article class="card c-{{ quest.color }}" id="quest-{{ quest.id }}" data-stars="{{ quest.stars }}">
+    <article class="card c-{{ quest.color }}" id="quest-{{ quest.id }}">
       <header><h3>{{ quest.name }}</h3>{{ stars(quest.stars) }}</header>
       <p class="req"><b>{{ t('조건', 'Requirements') }}</b>{{ t(*quest.req) }}
         {% if quest.collab %}<a href="{{ base }}/collab#quest-{{ quest.id }}">{{ t('퀘스트 세부 설명', 'Details in Quest') }}</a>{% endif %}</p>
@@ -79,34 +73,39 @@
     </article>
     {% endfor %}
   </div>
+  <nav class="track" id="track">
+    <svg aria-hidden="true" viewBox="{{ track.box|join(' ') }}">
+      {% for chart in track.charts|reverse %}
+      <g class="chart c-{{ chart.quest.color }}{% if chart.effect %} {{ chart.effect }}{% endif %}" data-id="{{ chart.quest.id }}" data-box="{{ chart.box|join(' ') }}">
+        {{ tiles(chart.tiles) }}
+        {% if chart.effect == 'glitch' %}{{ tiles(chart.tiles, 'ghost') }}{{ tiles(chart.tiles, 'ghost') }}{% endif %}
+      </g>
+      {% endfor %}
+    </svg>
+    <button class="prev" type="button" aria-label="{{ t('이전 퀘스트', 'Previous quest') }}" hidden></button>
+    <button class="next" type="button" aria-label="{{ t('다음 퀘스트', 'Next quest') }}" hidden></button>
+  </nav>
+  </div>
 </section>
 {% endblock %}
 {% block script %}
 <script>
 {
-  // 채보 하나가 퀘스트 하나다. 고른 퀘스트의 채보를 밝히고 그 주변을 가까이 보여준다.
-  // 채보가 화면에서 사라지면 지금 보고 있는 퀘스트를 고르고, 위쪽 메뉴에 그 채보만 보여준다
-  const big = document.getElementById('track');
-  const svg = big.querySelector('svg');
-  const name = big.querySelector('.name');
-  const prev = big.querySelector('.prev'), next = big.querySelector('.next');
-  const mini = document.createElement('div');
-  mini.className = 'mini';
-  mini.setAttribute('aria-hidden', 'true');
-  document.querySelector('.lang').before(mini);
+  // 퀘스트 하나의 카드와 채보만 보여준다. 채보는 고른 퀘스트의 것을 밝히고 그 주변을 가까이 보여준다
+  const $ = id => document.getElementById(id);
+  const track = $('track'), svg = track.querySelector('svg');
+  const prev = track.querySelector('.prev'), next = track.querySelector('.next');
   const charts = new Map([...svg.querySelectorAll('.chart')].map(el => [el.dataset.id, el]));
-
-  const cards = [...document.querySelectorAll('#quests .card')].map((el, i) => ({
-    el, i, chart: charts.get(el.id.replace('quest-', '')), text: [...el.querySelectorAll('h3, .song')].map(e => e.textContent).join(' ').toLowerCase()
+  const quests = [...document.querySelectorAll('#quests .card')].map(el => ({
+    el, chart: charts.get(el.id.replace('quest-', '')), item: document.querySelector(`#index a[href="#${el.id}"]`),
+    name: el.querySelector('h3').textContent, songs: [...el.querySelectorAll('.song')].map(e => e.firstChild.textContent)
   }));
-
-  const visible = () => cards.filter(c => !c.el.hidden);
 
   // 채보 전체와 양옆 채보의 일부가 들어오는 범위
   const frame = chart => {
     const [x, y, w, h] = chart.dataset.box.split(' ').map(Number);
     const aspect = svg.clientWidth / svg.clientHeight;
-    const width = Math.max(11, w * 1.5, h * 1.25 * aspect);
+    const width = Math.max(9, w * 1.35, h * 1.25 * aspect);
     return [x + w / 2 - width / 2, y + h / 2 - width / aspect / 2, width, width / aspect];
   };
   let view = null, moving = 0;
@@ -125,92 +124,55 @@
     moving = requestAnimationFrame(step);
   };
 
-  // 걸러지지 않은 퀘스트 가운데 바로 앞이나 뒤의 채보
-  const beside = way => {
-    const list = visible().filter(c => c.chart);
-    return way < 0 ? list.findLast(c => c.i < at) : list.find(c => c.i > at);
-  };
-  const arrows = () => { prev.disabled = !beside(-1); next.disabled = !beside(1); };
-  prev.addEventListener('click', () => go(beside(-1).i));
-  next.addEventListener('click', () => go(beside(1).i));
-
   let at = -1;
   const go = i => {
-    if (i === at) return;
     at = i;
-    const { el, chart } = cards[i];
-    for (const { el, i } of cards) el.classList.toggle('here', i === at);
-    for (const el of charts.values()) el.classList.toggle('here', el === chart);
+    const { chart } = quests[i];
+    quests.forEach(({ el, chart, item }, n) => {
+      el.hidden = n !== i;
+      chart?.classList.toggle('here', n === i);
+      item.toggleAttribute('aria-current', n === i);
+    });
     // 겹친 곳에서도 밝은 채보가 위에 보이게 한다. 나머지는 앞 채보가 위다
     for (const el of [...charts.values()].filter(el => el !== chart)) svg.append(el);
-    if (chart) svg.append(chart);
-    name.textContent = el.querySelector('h3').textContent;
-    name.href = '#' + el.id;
-    name.hidden = false;
-    arrows();
-    mini.replaceChildren();
-    if (!chart) return;
-    move(chart, !mini.classList.contains('on'));
-    const one = svg.cloneNode();
-    one.setAttribute('viewBox', chart.dataset.box);
-    one.append(chart.cloneNode(true));
-    mini.append(one);
+    if (chart) { svg.append(chart); move(chart, true); }
+    prev.disabled = !i;
+    next.disabled = i === quests.length - 1;
   };
+  const choose = i => { go(i); history.replaceState(null, '', '#' + quests[i].el.id); };
+  prev.addEventListener('click', () => choose(at - 1));
+  next.addEventListener('click', () => choose(at + 1));
 
-  // 이름을 눌러 찾아간 퀘스트. 직접 스크롤하면 풀린다
-  let chosen = null;
-  for (const type of ['wheel', 'touchmove', 'keydown']) addEventListener(type, () => { chosen = null; }, { passive: true });
-  const look = () => {
-    const away = big.getBoundingClientRect().bottom < 120;
-    mini.classList.toggle('on', away);
-    if (!away) return;
-    // 화면 위쪽 1/3 지점에 걸친 첫 퀘스트
-    const line = innerHeight / 3;
-    const near = visible().filter(c => c.el.getBoundingClientRect().bottom > line);
-    const card = near.find(c => c.i === chosen && c.el.getBoundingClientRect().top < innerHeight * .9) || near[0];
-    if (card) go(card.i);
+  // 목록을 열면 카드와 채보 자리에 모든 퀘스트가 별 개수별로 나온다. 하나를 고르면 닫힌다
+  const form = $('filter'), search = $('search'), toggle = $('toggle'), index = $('index');
+  const open = on => {
+    index.hidden = !on;
+    $('beside').hidden = on;
+    toggle.setAttribute('aria-expanded', on);
+    if (!on) { search.value = ''; filter(); }
   };
-  let queued = false;
-  addEventListener('scroll', () => {
-    if (queued) return;
-    queued = true;
-    requestAnimationFrame(() => { queued = false; look(); });
-  }, { passive: true });
-  for (const { el, i } of cards) el.addEventListener('pointermove', () => { if (mini.classList.contains('on')) go(i); });
-
-  const form = document.getElementById('filter');
-  const apply = () => {
-    const words = form.search.value.toLowerCase().split(/\s+/).filter(Boolean);
-    const stars = [...form.querySelectorAll(':checked')].map(e => e.value);
-    for (const { el, chart, text } of cards) {
-      el.hidden = !(words.every(w => text.includes(w)) && (!stars.length || stars.includes(el.dataset.stars)));
-      chart?.classList.toggle('off', el.hidden);
+  const filter = () => {
+    const words = search.value.toLowerCase().split(/\s+/).filter(Boolean);
+    const has = text => words.every(w => text.toLowerCase().includes(w));
+    for (const { item, name, songs } of quests) {
+      const found = words.length ? songs.filter(has) : [];
+      item.parentNode.hidden = !(has(name) || found.length);
+      item.lastChild.textContent = found.join(', ');
+      item.lastChild.hidden = !found.length;
     }
-    arrows();
-    look();
+    for (const group of index.children) group.hidden = !group.querySelector('li:not([hidden])');
   };
-  // 고른 채보나 이름을 누르면 그 퀘스트의 상자로 간다. 걸러져 있으면 필터를 푼다
-  const visit = () => {
-    if (cards[at].el.hidden) { form.reset(); apply(); }
-    chosen = at;
-  };
-  name.addEventListener('click', visit);
-  for (const { chart, i } of cards) {
-    if (!chart) continue;
-    chart.setAttribute('tabindex', -1);
-    chart.addEventListener('click', e => {
-      if (i === at) return visit();
-      e.preventDefault();
-      go(i);
-    });
-  }
-  prev.hidden = next.hidden = false;
-  new ResizeObserver(() => { if (cards[at]?.chart) move(cards[at].chart); }).observe(big);
-  form.hidden = false;
-  form.addEventListener('input', apply);
+  toggle.addEventListener('click', () => open(index.hidden));
+  search.addEventListener('input', () => { if (search.value) open(true); filter(); });
   form.addEventListener('submit', e => e.preventDefault());
-  go(cards.find(c => c.chart).i);
-  apply();
+  form.addEventListener('keydown', e => { if (e.key === 'Escape') open(false); });
+  quests.forEach(({ item }, i) => item.addEventListener('click', e => { e.preventDefault(); open(false); choose(i); }));
+
+  form.hidden = prev.hidden = next.hidden = false;
+  new ResizeObserver(() => { const { chart } = quests[at]; if (chart && svg.clientHeight) move(chart); }).observe(track);
+  const linked = () => Math.max(0, quests.findIndex(q => '#' + q.el.id === location.hash));
+  addEventListener('hashchange', () => go(linked()));
+  go(linked());
 }
 </script>
 {% endblock %}

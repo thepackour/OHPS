@@ -11,7 +11,7 @@
     <output for="exp"><span>{{ t('레벨', 'Level') }}</span><strong id="level"></strong></output>
     <p class="formula"><i>Level</i> = ⌊log<sub>1.2</sub>(0.012 × <i>EXP</i> + 1.2)⌋</p>
   </div>
-  <svg id="chart" role="img" aria-label="Level, minEXP"></svg>
+  <svg id="chart" role="img" aria-label="Level, minEXP"><g></g><path class="handle"/></svg>
 </section>
 <section>
   <p class="label"><b>Level</b>ㅣMinimum EXP</p>
@@ -33,7 +33,9 @@
   const $ = id => document.getElementById(id);
   const minExp = n => Math.ceil((Math.pow(1.2, n) - 1.2) / 0.012 - 1e-6);
   const curve = exp => Math.log(0.012 * exp + 1.2) / Math.log(1.2);
-  const chart = $('chart');
+  const chart = $('chart'), drawing = chart.querySelector('g'), handle = chart.querySelector('.handle');
+  let scale = null;  // 끄는 동안에는 가로 눈금을 고정한다
+  let max, here, toExp;
   const draw = () => {
     const exp = Math.min(Math.max(Math.floor(+$('exp').value) || 0, 0), 999999999);
     let level = 1;
@@ -42,8 +44,9 @@
     for (const li of $('table').children) li.classList.toggle('now', +li.dataset.level === level);
 
     const w = chart.clientWidth, h = chart.clientHeight, left = 14, right = w - 24, top = 34, bottom = h - 34;
-    const maxX = Math.max(400, exp * 1.25), maxY = curve(maxX);
+    const maxX = scale ?? Math.max(400, exp * 1.25), maxY = curve(maxX);
     const x = v => left + v / maxX * (right - left), y = v => bottom - (v - 1) / (maxY - 1) * (bottom - top);
+    toExp = px => Math.round(Math.min(Math.max((px - left) / (right - left), 0), 1) * maxX);
     let line = '';
     for (let i = 0; i <= 160; i++) { const v = maxX * (i / 160) ** 2; line += `${i ? 'L' : 'M'}${x(v)} ${y(curve(v))}`; }
     let points = '', last = -99;
@@ -52,12 +55,27 @@
       points += `<circle cx="${px}" cy="${py}" r="4"/>`;
       if (px - last > 68 && px < right - 40 && Math.abs(px - x(exp)) > 34) { points += `<text x="${px + 6}" y="${py + 22}">${n}</text>`; last = px; }
     }
-    chart.innerHTML = `<path class="area" d="${line}L${right} ${bottom}L${left} ${bottom}Z"/><path class="line" d="${line}"/>
+    drawing.innerHTML = `<path class="area" d="${line}L${right} ${bottom}L${left} ${bottom}Z"/><path class="line" d="${line}"/>
       <path class="drop" d="M${x(exp)} ${bottom}V${y(curve(exp))}"/>${points}
       <circle class="here" cx="${x(exp)}" cy="${y(curve(exp))}" r="10"/>
       <text class="axis" x="${left}" y="18">Level</text><text class="axis" x="${right}" y="${h - 10}" text-anchor="end">minEXP</text>`;
+    handle.setAttribute('d', `M${x(exp)} ${bottom}V${y(curve(exp))}`);
+    max = maxX;
+    here = x(exp);
   };
   $('exp').addEventListener('input', draw);
+
+  // 흰 점이나 그 밑의 점선을 끌면 경험치가 바뀐다
+  handle.addEventListener('pointerdown', e => {
+    if (e.button) return;
+    e.preventDefault();
+    handle.setPointerCapture(e.pointerId);
+    scale = max;
+    const from = e.clientX - here;
+    const drag = e => { $('exp').value = Math.min(toExp(e.clientX - from), 999999999); draw(); };
+    handle.addEventListener('pointermove', drag);
+    handle.addEventListener('lostpointercapture', () => { handle.removeEventListener('pointermove', drag); scale = null; draw(); }, { once: true });
+  });
   new ResizeObserver(draw).observe(chart);
 }
 </script>

@@ -15,8 +15,8 @@ REQUIREMENTS = {
 }
 COLLAB_REQUIREMENT = ('원하는 파트 하나만 한손 클리어', 'Complete only one part you want')
 
-# 시트의 퀘스트 머리글 색 순서
-COLORS = ('red', 'orange', 'yellow', 'green', 'teal', 'blue', 'sky', 'purple', 'pink', 'brick')
+# 퀘스트 색은 첫 번째부터 무지개 순서로 돌아간다
+COLORS = ('red', 'orange', 'yellow', 'green', 'sky', 'indigo', 'violet')
 
 # 같은 서버 안의 API를 부르므로 프록시 설정을 쓰지 않는다
 _opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
