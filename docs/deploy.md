@@ -58,7 +58,7 @@ Actions > Deploy > Run workflow를 누르거나 `main`에 병합한다. 같은 �
    docker compose run --rm --entrypoint certbot certbot \
      certonly --webroot -w /var/www/certbot -d ohps.sublumen.xyz
    ```
-3. 이 저장소의 [ohps.sublumen.xyz.conf](ohps.sublumen.xyz.conf)를 `nginx/conf.d/`에 넣는다.
+3. 이 저장소의 [ohps.sublumen.xyz.conf](../deploy/nginx/ohps.sublumen.xyz.conf)를 `nginx/conf.d/`에 넣는다.
 4. 검사하고 반영한다.
    ```sh
    docker compose exec nginx nginx -t && docker compose exec nginx nginx -s reload
