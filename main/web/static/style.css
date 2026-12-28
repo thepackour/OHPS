@@ -1,8 +1,8 @@
-/* 색은 OHPS Info 시트(퀘스트 머리글의 파스텔 10색, 링크 버튼, 디스코드), 네온 테두리는 OHPS 로고에서 가져왔다 */
+/* 색은 OHPS Info 시트(퀘스트 머리글의 파스텔 색, 링크 버튼, 디스코드), 네온 테두리는 OHPS 로고에서 가져왔다 */
 :root { color-scheme: dark; --card: #0c0c0e; --line: #ffffff1f; --ink: #f5f5f5; --dim: #b4b4b8; --c: #ccc }
 .c-red { --c: #ea9999 } .c-orange { --c: #f9cb9c } .c-yellow { --c: #ffe599 } .c-green { --c: #b6d7a8 }
-.c-teal { --c: #a2c4c9 } .c-blue { --c: #a4c2f4 } .c-sky { --c: #9fc5e8 } .c-purple { --c: #b4a7d6 }
-.c-pink { --c: #d5a6bd } .c-brick { --c: #dd7e6b } .c-grey { --c: #ccc }
+.c-blue { --c: #a4c2f4 } .c-purple { --c: #b4a7d6 } .c-sky { --c: #8fcdf2 } .c-indigo { --c: #8c9bf0 } .c-violet { --c: #c79bea }
+.c-grey { --c: #ccc }
 
 * { box-sizing: border-box; min-width: 0 }
 [hidden] { display: none !important }
@@ -63,40 +63,33 @@ footer { display: flex; justify-content: space-between; gap: 24px; padding-block
 .heading p { color: var(--dim) }
 .empty { padding: 26px; border: 2px dashed #ffffff40; border-radius: 18px; color: var(--dim); text-align: center }
 
-/* 왼쪽에 제목, 오른쪽에 고른 채보 */
-.stage { display: grid; grid-template-columns: 380px minmax(0, 1fr); gap: 24px; align-items: center }
-.track { position: relative }
-.track svg { display: block; width: 100%; height: 440px; mask: linear-gradient(90deg, #0000, #000 16% 84%, #0000), linear-gradient(#0000, #000 8% 92%, #0000); mask-composite: intersect }
-.track button { position: absolute; top: 220px; translate: 0 -50%; display: grid; place-items: center; width: 52px; height: 52px; padding: 0; border: 2px solid #fff; border-radius: 14px; background: #000; box-shadow: 0 0 20px -8px #fff; cursor: pointer; transition: background .2s, opacity .2s }
+/* 왼쪽에 퀘스트 카드, 오른쪽에 고른 채보 */
+.beside { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 36px; align-items: center }
+.list { display: grid; gap: 28px }
+.track { position: relative; --h: 480px }
+.track svg { display: block; width: 100%; height: var(--h); mask: linear-gradient(90deg, #0000, #000 16% 84%, #0000), linear-gradient(#0000, #000 8% 92%, #0000); mask-composite: intersect }
+.track button { position: absolute; top: calc(var(--h) / 2); translate: 0 -50%; display: grid; place-items: center; width: 52px; height: 52px; padding: 0; border: 2px solid #fff; border-radius: 14px; background: #000; box-shadow: 0 0 20px -8px #fff; cursor: pointer; transition: background .2s, opacity .2s }
 .track button::before { content: ''; width: 14px; height: 14px; border: solid #fff; border-width: 0 0 3px 3px; rotate: 45deg; translate: 3px 0 }
 .track .next { right: 0 }
 .track .next::before { rotate: 225deg; translate: -3px 0 }
 .track button:hover:enabled { background: #fff } .track button:hover:enabled::before { border-color: #000 }
 .track button:disabled { opacity: .25; cursor: default }
 /* 채보 안의 길이는 타일 간격이 1px인 단위다 */
-.chart { --edge: var(--c); --fill: color-mix(in srgb, var(--c) 30%, #000); opacity: .55; filter: drop-shadow(0 0 .2px var(--c)); transition: opacity .2s; outline: none }
-.chart path { fill: none; stroke-width: .58; stroke-linejoin: miter; pointer-events: none }
+.chart { --edge: var(--c); --fill: color-mix(in srgb, var(--c) 30%, #000); opacity: .55; filter: drop-shadow(0 0 .2px var(--c)); transition: opacity .2s }
+.chart path { fill: none; stroke-width: .58; stroke-linejoin: miter }
 .chart .sharp path { stroke-linejoin: round }
 .chart .edge { stroke: var(--edge) }
 .chart .fill { stroke: var(--fill); stroke-width: .44 }
 .chart .midspin .edge { fill: var(--edge); stroke: none }
 .chart .midspin .fill { fill: var(--fill); stroke: none }
-.chart .hit { stroke: #0000; stroke-width: 1.6; stroke-linecap: round; pointer-events: stroke }
-.chart:is(:hover, :focus-visible) { opacity: 1 }
-.chart.off { opacity: .16 }
 .chart.here { --edge: color-mix(in srgb, var(--c) 45%, #fff); --fill: color-mix(in srgb, var(--c) 78%, #000); opacity: 1; filter: drop-shadow(0 0 .45px var(--c)) }
 /* 빨라지는 타일, 느려지는 타일, 회전 방향이 바뀌는 타일 */
 .rabbit { --m: #ff3b30 } .snail { --m: #2389ff } .twirl { --m: #a24bff }
 .chart :is(.rabbit, .snail, .twirl) { --edge: var(--m); --fill: color-mix(in srgb, var(--m) 55%, #000) }
 .chart.here :is(.rabbit, .snail, .twirl) { --edge: color-mix(in srgb, var(--m) 45%, #fff); --fill: var(--m) }
-.track .name { display: block; width: fit-content; margin: 6px auto 0; padding: 6px 18px; border-radius: 12px; background: #fff; color: #000; font: 700 18px/1.5 Quicksand, Jua, sans-serif; text-decoration: none; white-space: nowrap }
-.mini { flex: none; width: 150px; height: 50px; visibility: hidden; opacity: 0; transition: opacity .2s, visibility .2s }
-.mini.on { visibility: visible; opacity: 1 }
-.mini svg { display: block; width: 100%; height: 100% }
-.mini .chart { filter: none }
 
 /* 채보가 빨강과 파랑으로 갈라지고, 가끔 조각이 옆으로 밀린다 */
-.ghost { pointer-events: none; mix-blend-mode: screen; opacity: .75; translate: -.13px 0; animation: ghost 3.2s steps(1) infinite }
+.ghost { mix-blend-mode: screen; opacity: .75; translate: -.13px 0; animation: ghost 3.2s steps(1) infinite }
 .glitch .ghost { --c: #ff2a4d; --edge: var(--c); --fill: color-mix(in srgb, var(--c) 22%, #000) }
 .glitch .ghost + .ghost { --c: #19e3ff; translate: .13px 0; animation: ghost-2 3.2s steps(1) infinite }
 .glitch .tiles { animation: glitch 3.2s steps(1) infinite }
@@ -127,18 +120,20 @@ footer { display: flex; justify-content: space-between; gap: 24px; padding-block
 input:is([type=search], [type=number], [type=text]), textarea { min-height: 46px; padding: 8px 16px; border: 2px solid #ffffff59; border-radius: 14px; background: #000; color: var(--ink); font: inherit }
 .filter [type=search] { width: 230px; padding-left: 44px; background: #000 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' fill='none' stroke='%23fff' stroke-width='2.4' stroke-linecap='round'%3E%3Ccircle cx='8.5' cy='8.5' r='6'/%3E%3Cpath d='m13 13 5 5'/%3E%3C/svg%3E") 14px 50% no-repeat }
 fieldset { display: flex; margin: 0; padding: 0; border: 0 }
-.filter label { position: relative }
-.filter label input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer }
-.filter label span { display: grid; place-items: center; min-width: 50px; height: 46px; margin-left: -2px; border: 2px solid #ffffff59 }
-.filter label:first-child span { border-radius: 14px 0 0 14px } .filter label:last-child span { border-radius: 0 14px 14px 0 }
-.filter :checked + span { background: #fff; color: #000; font-weight: 700 }
-.filter :focus-visible + span { outline: 3px solid #fff; outline-offset: 2px }
+.filter button { min-height: 46px; padding: 0 20px; border: 2px solid #fff; border-radius: 14px; background: #000; color: #fff; font: inherit; font-weight: 700; cursor: pointer }
+.filter button:is(:hover, [aria-expanded=true]) { background: #fff; color: #000 }
+.index { display: grid; min-height: 480px; align-content: start }
+.index section { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 16px; padding-block: 18px; border-top: 1px solid var(--line) }
+.index .stars { --c: #fff; line-height: 48px }
+.index ul { display: flex; flex-wrap: wrap; gap: 12px }
+.index a { display: block; padding: 9px 20px; border: 2px solid var(--c); border-radius: 16px; background: color-mix(in srgb, var(--c) 18%, #000); font: 700 18px/1.45 Quicksand, Jua, sans-serif; text-decoration: none; transition: background .15s, color .15s }
+.index a:is(:hover, [aria-current]) { background: var(--c); color: #000 }
+.index small { display: block; font: 14px/1.5 'Noto Sans KR', sans-serif }
+.index a:is(:hover, [aria-current]) small { color: #000 }
 
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 460px), 1fr)); gap: 28px }
 .three { grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)) }
 .card { display: flex; flex-direction: column; padding: 24px 26px 18px; border: 3px solid var(--c); border-radius: 26px; background: linear-gradient(165deg, color-mix(in srgb, var(--c) 38%, #000), var(--card) 190px); box-shadow: 0 0 34px -10px var(--c) }
-.card { transition: box-shadow .2s }
-.card.here { box-shadow: 0 0 64px -6px var(--c) }
 .card > header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 2px 16px }
 .card > header :is(h2, h3) { font-size: 27px; line-height: 1.25 }
 :is(.card > header h3, .collab > header h2):not(#_) { letter-spacing: 0; font-family: Quicksand, Jua, sans-serif; font-weight: 700 }
@@ -184,12 +179,14 @@ a.chip:hover { background: var(--k); color: #000 }
 .meter output { display: flex; align-items: baseline; gap: 12px; color: var(--dim) }
 .meter strong { color: #fff; font: 700 76px/.8 Quicksand, sans-serif; text-shadow: 0 0 26px var(--c) }
 .formula { margin-left: auto; font: 20px/1.4 Georgia, serif }
-#chart { width: 100%; height: 340px; margin-top: 18px }
+#chart { touch-action: pan-y; width: 100%; height: 340px; margin-top: 18px }
 #chart text { fill: var(--dim); font: 14px 'Noto Sans KR', sans-serif }
 #chart circle { fill: var(--c) }
 .area { fill: var(--c); opacity: .12 }
 .line { fill: none; stroke: var(--c); stroke-width: 4; filter: drop-shadow(0 0 8px var(--c)) }
 .drop { stroke: #fff; stroke-width: 2; stroke-dasharray: 4 6 }
+/* 눈에 보이는 점과 점선보다 넓게 잡힌다 */
+#chart .handle { fill: none; stroke: #0000; stroke-width: 52; stroke-linecap: round; pointer-events: stroke; cursor: ew-resize; touch-action: none }
 #chart .here { fill: #fff; filter: drop-shadow(0 0 10px #fff) }
 .exp-table { display: grid; grid-template-columns: repeat(10, 1fr) }
 .exp-table li { display: grid; margin: -2px 0 0 -2px; padding: 9px 14px; border: 2px solid #ffffff2e; line-height: 1.4; font-variant-numeric: tabular-nums }
@@ -237,7 +234,8 @@ button.button { border: 0; font: inherit; line-height: 1.35; cursor: pointer }
   .brand { flex: 1 }
   .site nav { order: 3; flex: 1 0 100%; gap: 0; margin-inline: -8px; overflow-x: auto; scrollbar-width: none; padding: 4px 4px 8px }
   html { scroll-padding-top: 130px }
-  .stage { grid-template-columns: minmax(0, 1fr) }
+  .beside { grid-template-columns: minmax(0, 1fr) }
+  .track { order: -1; --h: 320px }
   .tiers { grid-template-columns: 1fr 1fr; gap: 3px 0 }
   .tiers li:nth-child(n) { margin-top: 0 }
   .filter { margin-left: 0 }
@@ -252,14 +250,11 @@ button.button { border: 0; font: inherit; line-height: 1.35; cursor: pointer }
   .steps a:nth-child(3) { order: 2 } .steps a:nth-child(4) { order: 1 }
   .forms, .commands { grid-template-columns: minmax(0, 1fr); gap: 12px }
   .fields { grid-template-columns: minmax(0, 1fr) }
-  .track svg { height: 320px }
-  .track button { top: 160px; width: 46px; height: 46px }
-  .track .name { font-size: 17px }
-  .site > div { column-gap: 10px }
+  .track button { width: 46px; height: 46px }
+    .site > div { column-gap: 10px }
   .brand { flex: none; margin-right: auto }
   .site nav a { padding-inline: 9px; font-size: 15px }
   .account { max-width: 104px; padding-inline: 12px; font-size: 15px }
-  .mini { flex: 1 1 0; max-width: 76px; height: 40px }
   .grid { gap: 20px }
   .card { padding: 18px 16px 14px; border-radius: 22px }
   .card > header :is(h2, h3) { font-size: 23px }
@@ -268,8 +263,11 @@ button.button { border: 0; font: inherit; line-height: 1.35; cursor: pointer }
   .row { grid-template-columns: minmax(0, 1fr); gap: 4px }
   .row ol { grid-template-columns: repeat(3, 1fr) }
   .row li { padding-inline: 6px; font-size: 13px }
-  .filter, .filter [type=search] { width: 100% }
-  .filter fieldset, .filter label { flex: 1 }
+  .filter { width: 100% }
+  .filter [type=search] { flex: 1; width: 0 }
+  .index section { grid-template-columns: minmax(0, 1fr); gap: 4px; padding-block: 12px }
+  .index .stars { line-height: 32px }
+  .index a { padding: 7px 14px; font-size: 16px }
   .formula { margin-left: 0; font-size: 17px }
   #chart { height: 240px }
   .exp-table { grid-template-columns: repeat(3, 1fr) }

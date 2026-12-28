@@ -2,8 +2,7 @@
 {% from 'base.html' import link, stars, form_link with context %}
 {% block title %}{{ t('퀘스트 세부 설명', 'Details in Quest') }}ㅣOHPS{% endblock %}
 {% block main %}
-<div class="title"><h1>{{ t('퀘스트 세부 설명', 'Details in Quest') }}</h1>
-  {{ form_link(links.quest_form, '퀘스트 영상 제출', 'Quest Video Submission') }}</div>
+<div class="title"><h1>{{ t('퀘스트 세부 설명', 'Details in Quest') }}</h1></div>
 {% for quest in quests %}
 <article class="card collab c-{{ quest.color }}" id="quest-{{ quest.id }}">
   <header><h2>{{ quest.name }}</h2>{{ stars(quest.stars) }}</header>
@@ -26,6 +25,7 @@
     {% else %}
     <p class="empty">{{ t('준비중', 'Preparing') }}</p>
     {% endfor %}
+    {{ form_link(links.quest_form, '파트 클리어 영상 제출', 'Part Clear Video Submission') }}
   </section>
   {% endfor %}
   <p class="reward"><span>{{ t('올클리어 보상', 'All Clear Reward') }}</span><b>{{ quest.exp }}<small>EXP</small></b></p>
