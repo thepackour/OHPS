@@ -1,0 +1,64 @@
+{% extends 'base.html' %}
+{% block title %}{{ t('레벨 & 경험치', 'Level & EXP') }}ㅣOHPS{% endblock %}
+{% block main %}
+<div class="title"><h1>{{ t('레벨 & 경험치', 'Level & EXP') }}</h1>
+  <p>{{ t('레벨은 서버에서 제공하는 컨텐츠를 수행하여 경험치를 얻으면 올릴 수 있습니다.', 'Level can increase if you get EXP doing the contents provided in the server.') }}<br>
+  {{ t('경험치는 퀘스트나 이벤트 등의 컨텐츠를 완료하면 보상으로 지급됩니다.', 'EXP is given as an award when you complete the contents such quests or events.') }}</p></div>
+<section class="card c-purple calc">
+  <header><h2>{{ t('경험치에 따른 레벨 계산', 'Level calculation based on EXP') }}</h2></header>
+  <div class="meter">
+    <label>{{ t('경험치', 'EXP') }}<input id="exp" type="number" inputmode="numeric" min="0" max="999999999" step="1" value="250"></label>
+    <output for="exp"><span>{{ t('레벨', 'Level') }}</span><strong id="level"></strong></output>
+    <p class="formula"><i>Level</i> = ⌊log<sub>1.2</sub>(0.012 × <i>EXP</i> + 1.2)⌋</p>
+  </div>
+  <svg id="chart" role="img" aria-label="Level, minEXP"></svg>
+</section>
+<section>
+  <p class="label"><b>Level</b>ㅣMinimum EXP</p>
+  <ol class="exp-table" id="table">
+    {% for level, exp in table %}<li data-level="{{ level }}"><b>{{ level }}</b><span>{{ '{:,}'.format(exp) }}</span></li>{% endfor %}
+  </ol>
+</section>
+<section>
+  <div class="heading"><h2>{{ t('레벨 관련 봇 명령어', 'Bot Commands for Level') }}</h2></div>
+  <dl class="commands">
+    <div><dt>/level</dt><dd>{{ t('입력한 레벨에 관한 정보를 보여줍니다.', 'Shows the info about the level you typed.') }}</dd></div>
+    <div><dt>/rank</dt><dd>{{ t('서버 내 레벨 순위를 보여줍니다.', 'Shows the level leaderboard in the server.') }}</dd></div>
+  </dl>
+</section>
+{% endblock %}
+{% block script %}
+<script>
+{
+  const $ = id => document.getElementById(id);
+  const minExp = n => Math.ceil((Math.pow(1.2, n) - 1.2) / 0.012 - 1e-6);
+  const curve = exp => Math.log(0.012 * exp + 1.2) / Math.log(1.2);
+  const chart = $('chart');
+  const draw = () => {
+    const exp = Math.min(Math.max(Math.floor(+$('exp').value) || 0, 0), 999999999);
+    let level = 1;
+    while (minExp(level + 1) <= exp) level++;
+    $('level').textContent = level;
+    for (const li of $('table').children) li.classList.toggle('now', +li.dataset.level === level);
+
+    const w = chart.clientWidth, h = chart.clientHeight, left = 14, right = w - 24, top = 34, bottom = h - 34;
+    const maxX = Math.max(400, exp * 1.25), maxY = curve(maxX);
+    const x = v => left + v / maxX * (right - left), y = v => bottom - (v - 1) / (maxY - 1) * (bottom - top);
+    let line = '';
+    for (let i = 0; i <= 160; i++) { const v = maxX * (i / 160) ** 2; line += `${i ? 'L' : 'M'}${x(v)} ${y(curve(v))}`; }
+    let points = '', last = -99;
+    for (let n = 1; minExp(n) <= maxX; n++) {
+      const px = x(minExp(n)), py = y(curve(minExp(n)));
+      points += `<circle cx="${px}" cy="${py}" r="4"/>`;
+      if (px - last > 68 && px < right - 40 && Math.abs(px - x(exp)) > 34) { points += `<text x="${px + 6}" y="${py + 22}">${n}</text>`; last = px; }
+    }
+    chart.innerHTML = `<path class="area" d="${line}L${right} ${bottom}L${left} ${bottom}Z"/><path class="line" d="${line}"/>
+      <path class="drop" d="M${x(exp)} ${bottom}V${y(curve(exp))}"/>${points}
+      <circle class="here" cx="${x(exp)}" cy="${y(curve(exp))}" r="10"/>
+      <text class="axis" x="${left}" y="18">Level</text><text class="axis" x="${right}" y="${h - 10}" text-anchor="end">minEXP</text>`;
+  };
+  $('exp').addEventListener('input', draw);
+  new ResizeObserver(draw).observe(chart);
+}
+</script>
+{% endblock %}

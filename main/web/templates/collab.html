@@ -1,0 +1,34 @@
+{% extends 'base.html' %}
+{% from 'base.html' import link, stars, form_link with context %}
+{% block title %}{{ t('퀘스트 세부 설명', 'Details in Quest') }}ㅣOHPS{% endblock %}
+{% block main %}
+<div class="title"><h1>{{ t('퀘스트 세부 설명', 'Details in Quest') }}</h1>
+  {{ form_link(links.quest_form, '퀘스트 영상 제출', 'Quest Video Submission') }}</div>
+{% for quest in quests %}
+<article class="card collab c-{{ quest.color }}" id="quest-{{ quest.id }}">
+  <header><h2>{{ quest.name }}</h2>{{ stars(quest.stars) }}</header>
+  <p class="desc">{{ t('아래에서 자신이 원하는 파트를 골라 한손으로 플레이합니다. 각 레벨마다 아직 완료되지 않은 파트 하나만 도전할 수 있으며, 이미 도전한 레벨은 다시 도전할 수 없습니다. 한 행의 모든 파트가 제출되면 완성본 영상이 업로드되고 진행도가 리셋됩니다.', "Pick the part you want to play with one hand. You can only attempt one unfinished part per level, and once you've tried a level, you can't try it again. When all parts in a row are submitted, the full video will be uploaded and progress will reset.") }}</p>
+  {% for level in quest.levels %}
+  <section>
+    <div class="level-head">
+      <h3>{{ level.title }}{% if level.creator %}<small>{{ level.creator }}</small>{% endif %}</h3>
+      <span class="exp">{{ level.exp }}<small>EXP</small></span>{{ link(level) }}
+    </div>
+    {% for row in level.rows %}
+    {% if loop.first %}<p class="label">{{ t('파트 진행도 (타일 번호)', 'Segments Progress (Tile Number)') }}</p>{% endif %}
+    <div class="row">
+      <p><b>{{ row.name }}</b><span>{{ row.done }}/{{ row.tiles|length }}</span>
+      {% if row.ref %}<a href="{{ row.ref }}" target="_blank" rel="noopener">{{ t('참고 영상', 'Ref Video') }}</a>{% endif %}</p>
+      <ol>
+        {% for tile in row.tiles %}<li{% if tile.done %} class="done"{% endif %}><b>{{ loop.index }}</b>{{ tile.start }} ~ {{ tile.end }}</li>{% endfor %}
+      </ol>
+    </div>
+    {% else %}
+    <p class="empty">{{ t('준비중', 'Preparing') }}</p>
+    {% endfor %}
+  </section>
+  {% endfor %}
+  <p class="reward"><span>{{ t('올클리어 보상', 'All Clear Reward') }}</span><b>{{ quest.exp }}<small>EXP</small></b></p>
+</article>
+{% endfor %}
+{% endblock %}

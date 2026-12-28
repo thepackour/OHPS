@@ -55,6 +55,9 @@
 ### song : VARCHAR(255)
 ### creator : VARCHAR(255)
 ### exp : SMALLINT
+### url : VARCHAR(255)
+- nullable
+- 영상 또는 다운로드 링크 (공식 레벨은 없음)
 
 
 # level_clears

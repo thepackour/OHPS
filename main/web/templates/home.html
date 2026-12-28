@@ -1,0 +1,30 @@
+{% extends 'base.html' %}
+{% from 'base.html' import form_link with context %}
+{% block main %}
+<section class="hero">
+  <img src="/static/logo.webp" width="960" height="960" alt="One Hand Players Square">
+  <div>
+    <h1>{{ t('OHPS에 오신 것을 환영합니다!', 'Welcome to OHPS!') }}</h1>
+    {% if lang == 'ko' %}
+    <p>OHPS는 "One Hand Players Square"의 약자로, 얼불춤을 한 손으로 즐기는 유저들을 위한 서버입니다.</p>
+    <p>기존에 한손 유저가 아니였어도 한손 플레이에 입문할 수 있도록 서버에서 여러 콘텐츠를 제공하고 있습니다.</p>
+    <p>OHPS에서 얼불춤을 새로운 방식으로 즐겨보세요!</p>
+    {% else %}
+    <p>OHPS stands for "One Hand Players Square", established for those who enjoy ADOFAI with one hand.</p>
+    <p>The server is providing some contents so that anyone who hasn't been one-handed player can begin to play one-handed play.</p>
+    <p>Enjoy ADOFAI in a new way at OHPS!</p>
+    {% endif %}
+    <a class="button discord" href="{{ links.discord }}" target="_blank" rel="noopener"><b>{{ t('디스코드 서버 링크', 'Discord Server Link') }}</b></a>
+  </div>
+</section>
+<nav class="steps">
+  <a class="c-red" href="{{ base }}/quests"><b>{{ t('퀘스트', 'Quest') }}</b></a>
+  <a class="c-yellow" href="{{ base }}/collab"><b>{{ t('퀘스트 세부 설명', 'Details in Quest') }}</b></a>
+  <a class="c-green" href="{{ base }}/levels"><b>{{ t('레벨 & 경험치', 'Level & EXP') }}</b></a>
+  <a class="c-blue" href="{{ base }}/tiers"><b>{{ t('티어', 'Tier') }}</b></a>
+</nav>
+<section class="forms">
+  {{ form_link(links.quest_form, '퀘스트 영상 제출', 'Quest Video Submission') }}
+  {{ form_link(links.tier_form, '티어 승급 영상 제출', 'Tier Elevation Video Submission') }}
+</section>
+{% endblock %}
