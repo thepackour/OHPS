@@ -13,6 +13,13 @@
 </ul>
 {% endmacro %}
 {% macro reward(exp) %}<p class="reward"><span>{{ t('올클리어 보상', 'All Clear Reward') }}</span><b>{{ exp }}<small>EXP</small></b></p>{% endmacro %}
+{% macro tiles(tiles, class='tiles') %}
+<g class="{{ class }}">
+  {% for tile in tiles|reverse %}
+  <g{% if tile.sharp %} class="sharp"{% endif %}><path class="edge" d="{{ tile.edge }}"/><path class="fill" d="{{ tile.fill }}"/></g>
+  {% endfor %}
+</g>
+{% endmacro %}
 {% block main %}
 <div class="stage">
   <div class="title">
@@ -20,13 +27,17 @@
     <p>{{ t('특별한 주제를 가진 목표를 달성하여 한손 플레이를 재미 있게 즐기세요!', 'Enjoy one-handed play accomplishing the goals with a special theme!') }}</p>
     {{ form_link(links.quest_form, '퀘스트 영상 제출', 'Quest Video Submission') }}
   </div>
-  <nav class="track big" id="track" style="--cols: {{ track.cols }}; --rows: {{ track.rows }}">
-    {% for tile in track.tiles %}
-    <a class="c-{{ tile.quest.color }}" href="#quest-{{ tile.quest.id }}" style="grid-area: {{ track.rows + 1 - tile.row }} / {{ tile.col }}" data-name="{{ tile.quest.name }}" aria-label="{{ tile.quest.name }}"></a>
-    {% endfor %}
-    {% for step in track.steps %}
-    <span class="step" style="grid-area: {{ track.rows + 1 - step.row }} / {{ step.col }}" aria-hidden="true">★{{ step.stars }}</span>
-    {% endfor %}
+  <nav class="track" id="track">
+    <svg viewBox="{{ track.box|join(' ') }}">
+      {% for chart in track.charts|reverse %}
+      <a class="chart c-{{ chart.quest.color }}{% if chart.effect %} {{ chart.effect }}{% endif %}" href="#quest-{{ chart.quest.id }}" data-id="{{ chart.quest.id }}" data-box="{{ chart.box|join(' ') }}" aria-label="{{ chart.quest.name }}">
+        <path class="hit" d="{{ chart.line }}"/>
+        {{ tiles(chart.tiles) }}
+        {% if chart.effect == 'glitch' %}{{ tiles(chart.tiles, 'ghost') }}{{ tiles(chart.tiles, 'ghost') }}{% endif %}
+      </a>
+      {% endfor %}
+    </svg>
+    <span class="name" aria-hidden="true" hidden></span>
   </nav>
 </div>
 
@@ -70,29 +81,55 @@
 {% block script %}
 <script>
 {
-  // 타일 하나가 퀘스트 하나, 층 하나가 난이도 하나다. 지금 보고 있거나 고른 퀘스트의 타일이 밝아진다.
-  // 큰 길이 화면에서 사라지면 같은 길이 위쪽 메뉴에 작게 나온다
+  // 채보 하나가 퀘스트 하나다. 지금 보고 있거나 고른 퀘스트의 채보가 밝아진다.
+  // 채보 길이 화면에서 사라지면 위쪽 메뉴에 그 퀘스트의 채보만 나온다
   const big = document.getElementById('track');
+  const svg = big.querySelector('svg');
+  const name = big.querySelector('.name');
   const mini = document.createElement('div');
-  mini.append(...big.cloneNode(true).childNodes);
-  mini.style.cssText = big.style.cssText;
-  mini.className = 'track mini';
+  mini.className = 'mini';
   mini.setAttribute('aria-hidden', 'true');
-  for (const a of mini.querySelectorAll('a')) a.tabIndex = -1;
   document.querySelector('.lang').before(mini);
-  const tracks = [big, mini].map(el => ({ tiles: [...el.querySelectorAll('a')] }));
+  const charts = new Map([...svg.querySelectorAll('.chart')].map(el => [el.dataset.id, el]));
 
   const cards = [...document.querySelectorAll('#quests .card')].map((el, i) => ({
-    el, i, text: [...el.querySelectorAll('h3, .song')].map(e => e.textContent).join(' ').toLowerCase()
+    el, i, chart: charts.get(el.id.replace('quest-', '')), text: [...el.querySelectorAll('h3, .song')].map(e => e.textContent).join(' ').toLowerCase()
   }));
 
-  const go = at => {
-    for (const { tiles } of tracks) tiles.forEach((tile, i) => tile.classList.toggle('here', i === at));
+  const label = chart => {
+    name.hidden = !chart;
+    if (!chart) return;
+    name.textContent = chart.getAttribute('aria-label');
+    const [x, y, w] = chart.dataset.box.split(' ').map(Number);
+    const view = svg.viewBox.baseVal;
+    const { width, height } = svg.getBoundingClientRect();
+    const left = (x + w / 2 - view.x) / view.width * width - name.offsetWidth / 2;
+    name.style.left = Math.max(0, Math.min(left, width - name.offsetWidth)) + 'px';
+    name.style.top = (y - view.y) / view.height * height + 'px';
+  };
+
+  let at = -1;
+  const go = i => {
+    if (i === at) return;
+    at = i;
+    const { chart } = cards[i];
     for (const { el, i } of cards) el.classList.toggle('here', i === at);
+    for (const el of charts.values()) el.classList.toggle('here', el === chart);
+    // 겹친 곳에서도 밝은 채보가 위에 보이게 한다. 나머지는 앞 채보가 위다
+    for (const el of [...charts.values()].filter(el => el !== chart)) svg.append(el);
+    if (chart) svg.append(chart);
+    label(chart);
+    mini.replaceChildren();
+    if (!chart) return;
+    const one = svg.cloneNode();
+    one.setAttribute('viewBox', chart.dataset.box);
+    one.append(chart.cloneNode(true));
+    one.querySelector('a').tabIndex = -1;
+    mini.append(one);
   };
 
   const visible = () => cards.filter(c => !c.el.hidden);
-  // 타일로 고른 퀘스트. 직접 스크롤하면 풀린다
+  // 채보로 고른 퀘스트. 직접 스크롤하면 풀린다
   let chosen = null;
   for (const type of ['wheel', 'touchmove', 'keydown']) addEventListener(type, () => { chosen = null; }, { passive: true });
   const look = () => {
@@ -115,18 +152,23 @@
   const apply = () => {
     const words = form.search.value.toLowerCase().split(/\s+/).filter(Boolean);
     const stars = [...form.querySelectorAll(':checked')].map(e => e.value);
-    for (const { el, i, text } of cards) {
+    for (const { el, chart, text } of cards) {
       el.hidden = !(words.every(w => text.includes(w)) && (!stars.length || stars.includes(el.dataset.stars)));
-      for (const { tiles } of tracks) tiles[i].classList.toggle('off', el.hidden);
+      chart?.classList.toggle('off', el.hidden);
     }
     look();
   };
-  for (const { tiles } of tracks) tiles.forEach((tile, i) => tile.addEventListener('click', () => {
-    // 걸러진 퀘스트의 타일을 누르면 필터를 풀고 그 퀘스트로 간다
+  for (const { chart, i } of cards) chart?.addEventListener('click', () => {
+    // 걸러진 퀘스트의 채보를 누르면 필터를 풀고 그 퀘스트로 간다
     if (cards[i].el.hidden) { form.reset(); apply(); }
     chosen = i;
     go(i);
-  }));
+  });
+  for (const chart of charts.values()) {
+    chart.addEventListener('pointerenter', () => label(chart));
+    chart.addEventListener('pointerleave', () => label(cards[at].chart));
+  }
+  new ResizeObserver(() => label(cards[at]?.chart)).observe(big);
   form.hidden = false;
   form.addEventListener('input', apply);
   form.addEventListener('submit', e => e.preventDefault());

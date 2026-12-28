@@ -62,14 +62,49 @@ def get_quests():
 
 
 def get_track(quests):
-    """퀘스트를 얼불춤 타일처럼 잇는다. 같은 난이도는 오른쪽으로, 난이도가 오르면 위로 한 칸"""
-    col, row, tiles, steps = 1, 1, [], []
-    for i, quest in enumerate(quests):
-        if i and quest['stars'] > quests[i - 1]['stars']: row += 1
-        elif i: col += 1
-        if not i or quest['stars'] > quests[i - 1]['stars']: steps.append({'stars': quest['stars'], 'col': col, 'row': row})
-        tiles.append({'quest': quest, 'col': col, 'row': row})
-    return {'tiles': tiles, 'steps': steps, 'cols': col, 'rows': row}
+    """퀘스트마다 있는 채보(charts.json)를 앞 채보가 끝난 자리에 이어 붙인다.
+
+    angles는 얼불춤 레벨 파일의 angleData처럼 다음 타일로 가는 방향이다.
+    0은 오른쪽, 90은 위이고, 999(미드스핀)는 온 방향으로 되돌아간다. 0번 타일은 그리지 않는다.
+    """
+    all_charts = _load_json('charts.json')
+    points, spans, angle = [(0, 0)], [], 0
+    for quest in quests:
+        chart = all_charts.get(str(quest['id']))
+        if not chart: continue
+        start = len(points)
+        for value in chart['angles']:
+            angle = angle + 180 if value == 999 else value
+            x, y = points[-1]
+            points.append((x + math.cos(math.radians(angle)), y - math.sin(math.radians(angle))))
+        spans.append((quest, chart.get('effect'), start, len(points)))
+
+    x, y = points[-1]
+    points.append((x + math.cos(math.radians(angle)), y - math.sin(math.radians(angle))))
+    charts = [{'quest': quest, 'effect': effect, 'tiles': [_tile(points[i - 1:i + 2]) for i in range(start, end)],
+               'line': _path(points[start:end]), 'box': _box(points[start:end])}
+              for quest, effect, start, end in spans]
+    return {'charts': charts, 'box': _box(points[1:-1])}
+
+
+def _path(points):
+    return 'M' + 'L'.join(f'{x:.3f} {y:.3f}' for x, y in points)
+
+
+def _box(points, margin=0.9):
+    xs, ys = zip(*points)
+    return [round(n, 2) for n in (min(xs) - margin, min(ys) - margin,
+                                  max(xs) - min(xs) + 2 * margin, max(ys) - min(ys) + 2 * margin)]
+
+
+def _tile(points):
+    """앞뒤 타일과의 중간 지점에서 끝나는 타일 하나. 안쪽은 테두리만큼 짧게 그린다"""
+    before, center, after = points
+    def toward(point, length): return tuple(c + (p - c) * length for c, p in zip(center, point))
+    turn = sum((c - b) * (a - c) for b, c, a in zip(before, center, after))
+    return {'edge': _path([toward(before, .5), center, toward(after, .5)]),
+            'fill': _path([toward(before, .43), center, toward(after, .43)]),
+            'sharp': turn < -.3}
 
 
 def get_event():

@@ -85,6 +85,23 @@ class WebTest(unittest.TestCase):
                 for k, tile in enumerate(row['tiles'], 1) if tile['done']]
         self.assertEqual(done, [(2, 'A', 3)])
 
+    def test_charts_are_connected(self):
+        quests = self.data.get_quests()
+        track = self.data.get_track(quests)
+        names = {str(quest['id']): quest['name'] for quest in quests}
+        for quest_id, chart in self.data._load_json('charts.json').items():
+            self.assertEqual(names[quest_id], chart['name'])
+        ends = [(chart['tiles'][0]['edge'].split('L')[0][1:], chart['tiles'][-1]['edge'].split('L')[-1])
+                for chart in track['charts']]
+        for (_, end), (start, _) in zip(ends, ends[1:]):
+            for a, b in zip(end.split(), start.split()): self.assertAlmostEqual(float(a), float(b), delta=.002)
+
+    def test_midspin_goes_back(self):
+        self.addCleanup(setattr, self.data, '_load_json', self.data._load_json)
+        self.data._load_json = lambda _: {'1': {'angles': [0, 90, 999, 0]}}
+        chart = self.data.get_track([{'id': 1}])['charts'][0]
+        self.assertEqual(chart['line'], 'M1.000 0.000L1.000 -1.000L1.000 0.000L2.000 0.000')
+
     def test_exp_matches_bot(self):
         from main.calc import minEXP
         self.assertEqual([self.data.min_exp(n) for n in range(1, 61)], [int(minEXP(n)) for n in range(1, 61)])

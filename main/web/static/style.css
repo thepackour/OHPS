@@ -62,23 +62,58 @@ footer { display: flex; justify-content: space-between; gap: 24px; padding-block
 .heading p { color: var(--dim) }
 .empty { padding: 26px; border: 2px dashed #ffffff40; border-radius: 18px; color: var(--dim); text-align: center }
 
-/* 왼쪽 위에 제목, 왼쪽 아래에서 오른쪽 위로 오르는 타일 길 */
+/* 왼쪽 위에 제목, 왼쪽 아래에서 오른쪽 위로 이어지는 채보 */
 .stage { display: grid }
 .stage > * { grid-area: 1 / 1 }
 .stage .title { position: relative; z-index: 2; align-self: start; justify-self: start; max-width: 450px }
-.track { position: relative; container-type: inline-size; display: grid; grid-template-columns: repeat(var(--cols), 1fr); align-self: end; padding-top: 30px }
-.track a { aspect-ratio: 1; border: 3px solid var(--c); background: linear-gradient(150deg, color-mix(in srgb, var(--c) 55%, #000), color-mix(in srgb, var(--c) 12%, #000)); box-shadow: 0 0 22px -6px var(--c); transition: background .2s, opacity .2s }
-.track a { position: relative }
-.track a:is(:hover, .here) { background: var(--c) }
-.track a::after { content: attr(data-name); position: absolute; z-index: 3; right: 0; bottom: calc(100% + 8px); display: none; padding: 4px 12px; border-radius: 10px; background: #fff; color: #000; font: 700 16px/1.5 Quicksand, Jua, sans-serif; white-space: nowrap }
-.track a:nth-of-type(-n+9)::after { right: auto; left: 0 }
-.track a:is(:hover, :focus-visible)::after { display: block }
-.step { align-self: start; justify-self: start; translate: 0 -100%; padding-bottom: 9px; font-size: 19px; font-weight: 700; line-height: 1; white-space: nowrap; pointer-events: none }
-.track.mini { container-type: normal; flex: none; grid-template-columns: repeat(var(--cols), 9px); align-self: center; padding: 0; visibility: hidden; opacity: 0; transition: opacity .2s, visibility .2s }
+.track { position: relative; align-self: end }
+.track svg { display: block; width: 100%; height: auto; overflow: visible }
+/* 채보 안의 길이는 타일 간격이 1px인 단위다 */
+.chart { opacity: .8; filter: drop-shadow(0 0 .2px var(--c)); transition: opacity .2s; outline: none }
+.chart path { fill: none; stroke-width: .58; stroke-linejoin: miter; pointer-events: none }
+.chart .sharp path { stroke-linejoin: round }
+.chart .edge { stroke: var(--c) }
+.chart .fill { stroke: color-mix(in srgb, var(--c) 30%, #000); stroke-width: .44 }
+.chart .hit { stroke: #0000; stroke-width: 1.6; stroke-linecap: round; pointer-events: stroke }
+.chart:is(:hover, :focus-visible) { opacity: 1 }
+.chart.off { opacity: .16 }
+.chart.here { opacity: 1; filter: drop-shadow(0 0 .45px var(--c)) }
+.chart.here .edge { stroke: color-mix(in srgb, var(--c) 45%, #fff) }
+.chart.here .fill { stroke: color-mix(in srgb, var(--c) 78%, #000) }
+.track .name { position: absolute; z-index: 3; translate: 0 calc(-100% - 4px); padding: 4px 12px; border-radius: 10px; background: #fff; color: #000; font: 700 16px/1.5 Quicksand, Jua, sans-serif; white-space: nowrap; pointer-events: none }
+.mini { flex: none; width: 150px; height: 50px; visibility: hidden; opacity: 0; transition: opacity .2s, visibility .2s }
 .mini.on { visibility: visible; opacity: 1 }
-.track.mini a { border-width: 1px; box-shadow: none }
-.mini .step { display: none }
-.track .off { opacity: .2 }
+.mini svg { display: block; width: 100%; height: 100% }
+.mini .chart { filter: none }
+
+/* 채보가 빨강과 파랑으로 갈라지고, 가끔 조각이 옆으로 밀린다 */
+.ghost { pointer-events: none; mix-blend-mode: screen; opacity: .75; translate: -.13px 0; animation: ghost 3.2s steps(1) infinite }
+.glitch .ghost { --c: #ff2a4d }
+.chart.glitch .ghost .fill { stroke: color-mix(in srgb, var(--c) 22%, #000) }
+.glitch .ghost + .ghost { --c: #19e3ff; translate: .13px 0; animation: ghost-2 3.2s steps(1) infinite }
+.glitch .tiles { animation: glitch 3.2s steps(1) infinite }
+@keyframes ghost {
+  0%, 52%, 84% { translate: -.13px 0; clip-path: none }
+  40% { translate: -.7px .08px; clip-path: inset(12% -20% 58% -20%) }
+  44% { translate: .5px 0; clip-path: inset(55% -20% 20% -20%) }
+  48% { translate: -.4px -.1px; clip-path: inset(30% -20% 45% -20%) }
+  78% { translate: .6px 0; clip-path: inset(68% -20% 4% -20%) }
+  81% { translate: -.5px 0; clip-path: inset(5% -20% 75% -20%) }
+}
+@keyframes ghost-2 {
+  0%, 52%, 84% { translate: .13px 0; clip-path: none }
+  40% { translate: .6px -.08px; clip-path: inset(50% -20% 22% -20%) }
+  44% { translate: -.6px 0; clip-path: inset(8% -20% 66% -20%) }
+  48% { translate: .5px .1px; clip-path: inset(70% -20% 2% -20%) }
+  78% { translate: -.5px 0; clip-path: inset(20% -20% 55% -20%) }
+  81% { translate: .7px 0; clip-path: inset(60% -20% 12% -20%) }
+}
+@keyframes glitch {
+  0%, 52%, 84% { translate: none }
+  40%, 48% { translate: .14px 0 }
+  44%, 78% { translate: -.16px .05px }
+  81% { translate: .1px -.04px }
+}
 
 .filter { display: flex; flex-wrap: wrap; gap: 10px; margin-left: auto }
 input:is([type=search], [type=number]) { min-height: 46px; padding: 8px 16px; border: 2px solid #ffffff59; border-radius: 14px; background: #000; color: var(--ink); font: inherit }
@@ -187,9 +222,12 @@ a.chip:hover { background: var(--k); color: #000 }
   .steps a:nth-child(n) { translate: none; min-height: 112px; font-size: 20px }
   .steps a:nth-child(3) { order: 2 } .steps a:nth-child(4) { order: 1 }
   .forms, .commands { grid-template-columns: minmax(0, 1fr); gap: 12px }
-  .track { --p: 14px }
-  .track a { border-width: 2px }
-  .step { padding-bottom: 4px; font-size: 13px }
+  .track { margin-inline: -8px }
+  .track .chart { opacity: 1 }
+  .track .chart.off { opacity: .2 }
+  .track .fill { stroke-width: .36 }
+  .track .name { font-size: 14px }
+  .mini { width: 110px; height: 40px }
   .grid { gap: 20px }
   .card { padding: 18px 16px 14px; border-radius: 22px }
   .card > header :is(h2, h3) { font-size: 23px }
