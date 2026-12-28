@@ -24,7 +24,8 @@ CREATE TABLE IF NOT EXISTS levels (
     artist VARCHAR(255),
     song VARCHAR(255) NOT NULL,
     creator VARCHAR(255),
-    exp SMALLINT NOT NULL
+    exp SMALLINT NOT NULL,
+    url VARCHAR(255)
 );''',
 '''
 CREATE TABLE IF NOT EXISTS users (
@@ -93,8 +94,8 @@ def _add_quests_data(cur):
 def _add_levels_data(cur):
     for level in _load_seed('levels.json'):
         cur.execute('''
-        INSERT INTO levels (quest_id, artist, song, creator, exp) 
-        VALUES (:quest_id, :artist, :song, :creator, :exp)
+        INSERT INTO levels (quest_id, artist, song, creator, exp, url) 
+        VALUES (:quest_id, :artist, :song, :creator, :exp, :url)
         ''', level)
 
 
@@ -119,6 +120,25 @@ def _add_event_quest_data(cur):
     write_json(EVENT_QUEST_INFO_PATH, data)
 
 
+def _add_level_urls(cur):
+    """url 열이 없던 DB에 한 번만 실행된다. 관리자 도구로 고친 값은 덮어쓰지 않는다."""
+    cur.execute('PRAGMA table_info(levels)')
+    if 'url' in [column[1] for column in cur.fetchall()]:
+        return
+    cur.execute('ALTER TABLE levels ADD COLUMN url VARCHAR(255)')
+    cur.execute("""
+    UPDATE levels SET song = 'Mad Piano Party II'
+    WHERE song = 'Mad Piano Party' AND creator = 'Nichipe'
+    """)
+    cur.execute("UPDATE quests SET exp = 320 WHERE name = 'Burning Piano' AND exp = 350")
+    for level in _load_seed('levels.json'):
+        cur.execute("""
+        UPDATE levels SET url = :url
+        WHERE quest_id = :quest_id AND artist = :artist AND song = :song AND creator = :creator
+        """, level)
+    print("init_db: added level urls")
+
+
 def init_db():
     """테이블이 없으면 만들고, 퀘스트가 하나도 없을 때만 기본 데이터를 넣는다. 기존 기록은 지우지 않는다."""
     con = sql.connect(DB_PATH)
@@ -128,6 +148,7 @@ def init_db():
             cur.execute('BEGIN IMMEDIATE')
             for query in query_list:
                 cur.execute(query)
+            _add_level_urls(cur)
             cur.execute('SELECT EXISTS (SELECT 1 FROM quests)')
             if not cur.fetchone()[0]:
                 _add_quests_data(cur)

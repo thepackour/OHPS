@@ -391,9 +391,9 @@ def clears():
                 else: print("Invalid input (only digit)")
 
 def levels():
-    columns = ('quest_id', 'artist', 'song', 'creator', 'exp')
+    columns = ('quest_id', 'artist', 'song', 'creator', 'exp', 'url')
     int_columns = ('quest_id', 'exp')
-    str_columns = ('artist', 'song', 'creator')
+    str_columns = ('artist', 'song', 'creator', 'url')
 
     while True:
         print("---------- /levels ---------- \n"
@@ -413,6 +413,7 @@ def levels():
             song = input("song: ")
             creator = input("creator: ")
             exp = input("exp: ")
+            url = input("url: ")
 
             if input("Confirm? (y/n): ") == 'y':
                 if exp.isdigit():
@@ -425,12 +426,13 @@ def levels():
                             'artist': artist,
                             'song': song,
                             'creator': creator,
-                            'exp': exp
+                            'exp': exp,
+                            'url': url or None
                         }
                         cur.execute('''
                         INSERT INTO levels 
-                        (quest_id, artist, song, creator, exp)
-                        VALUES (:quest_id, :artist, :song, :creator, :exp)
+                        (quest_id, artist, song, creator, exp, url)
+                        VALUES (:quest_id, :artist, :song, :creator, :exp, :url)
                         ''', entry)
                         con.commit()
                         print("Added new level")
@@ -460,7 +462,7 @@ def levels():
                         change = input("Change into: ")
                         cur.execute(f'''
                             UPDATE levels SET {target} = ? WHERE id = ?
-                            ''', (change, int(level_id)))
+                            ''', (change or None if target == 'url' else change, int(level_id)))
                         con.commit()
                         print("Updated level")
                     else: print("Invalid column name")

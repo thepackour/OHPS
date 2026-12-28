@@ -63,6 +63,28 @@ class PersistenceTest(unittest.TestCase):
         self.assertEqual(self.query('SELECT * FROM users'), [])
         self.assertEqual(self.query("SELECT stars, exp FROM quests WHERE name = 'new quest'"), [(1, 10)])
 
+    def test_old_db_gets_urls_once(self):
+        self.start_bot_db()
+        con = sqlite3.connect(os.path.join(self.dir, 'ohps.db'))
+        # url 열이 생기기 전의 DB로 되돌린다
+        con.executescript("""
+        ALTER TABLE levels DROP COLUMN url;
+        UPDATE levels SET song = 'Mad Piano Party' WHERE id = 39;
+        UPDATE quests SET exp = 350 WHERE name = 'Burning Piano';
+        INSERT INTO users (id, username, exp) VALUES ('1', 'a', 500);
+        """)
+        con.close()
+        self.start_bot_db()
+        with open(os.path.join(ROOT, 'main', 'db', 'json', 'levels.json'), encoding='utf-8') as f:
+            seed = [(level['song'], level['url']) for level in json.load(f)]
+        self.assertEqual(self.query(f'SELECT song, url FROM levels ORDER BY id LIMIT {len(seed)}'), seed)
+        self.assertEqual(self.query("SELECT exp FROM quests WHERE name = 'Burning Piano'"), [(320,)])
+        self.assertEqual(self.query('SELECT id, exp FROM users'), [('1', 500)])
+
+        self.admin('3', '2', '1', 'url', 'https://example.com', '0', '0')
+        self.start_bot_db()
+        self.assertEqual(self.query('SELECT url FROM levels WHERE id = 1'), [('https://example.com',)])
+
 
 if __name__ == '__main__':
     unittest.main()
