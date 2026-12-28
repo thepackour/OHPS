@@ -1,60 +1,65 @@
 {% extends 'base.html' %}
-{% from 'base.html' import link, stars with context %}
-{% block title %}{{ t('퀘스트', 'Quest') }} | OHPS{% endblock %}
+{% from 'base.html' import link, stars, form_link, planets with context %}
+{% block title %}{{ t('퀘스트', 'Quest') }}ㅣOHPS{% endblock %}
 {% macro level_list(levels) %}
 <ul class="levels">
   {% for level in levels %}
   <li>
     <span class="song">{{ level.title }}{% if level.creator %}<small>{{ level.creator }}</small>{% endif %}</span>
-    <span class="exp">{{ level.exp }} EXP</span>
+    <span class="exp">{{ level.exp }}<small>EXP</small></span>
     {{ link(level) }}
   </li>
   {% endfor %}
 </ul>
 {% endmacro %}
+{% macro reward(exp) %}<p class="reward"><span>{{ t('올클리어 보상', 'All Clear Reward') }}</span><b>{{ exp }}<small>EXP</small></b></p>{% endmacro %}
 {% block main %}
-<div class="title">
-  <div><h1>{{ t('퀘스트', 'Quest') }}</h1>
-  <p>{{ t('특별한 주제를 가진 목표를 달성하여 한손 플레이를 재미있게 즐기세요!', 'Enjoy one-handed play by accomplishing goals with a special theme!') }}</p></div>
-  <a class="button" href="{{ links.quest_form }}" target="_blank" rel="noopener">{{ t('퀘스트 영상 제출', 'Submit a quest video') }}</a>
+<div class="stage">
+  <div class="title">
+    <h1>{{ t('퀘스트', 'Quest') }}</h1>
+    <p>{{ t('특별한 주제를 가진 목표를 달성하여 한손 플레이를 재미 있게 즐기세요!', 'Enjoy one-handed play accomplishing the goals with a special theme!') }}</p>
+    {{ form_link(links.quest_form, '퀘스트 영상 제출', 'Quest Video Submission') }}
+  </div>
+  <nav class="track" id="track" style="--cols: {{ track.cols }}; --rows: {{ track.rows }}">
+    {% for tile in track.tiles %}
+    <a class="c-{{ tile.quest.color }}" href="#quest-{{ tile.quest.id }}" style="grid-area: {{ track.rows + 1 - tile.row }} / {{ tile.col }}" title="{{ tile.quest.name }}" aria-label="{{ tile.quest.name }}"></a>
+    {% endfor %}
+    {{ planets() }}
+  </nav>
 </div>
 
 <section>
-  <h2>{{ t('이벤트 퀘스트', 'Event quest') }} <small>{{ t('이벤트 기간에만 도전 가능', 'Only available during the event period') }}</small></h2>
+  <div class="heading"><h2>{{ t('이벤트 퀘스트', 'Event Quest') }}</h2><p>{{ t('이벤트 기간에만 도전 가능', 'Only can be tried within the event period') }}</p></div>
   {% if event %}
-  <article class="quest c-grey">
+  <article class="card c-grey">
     <header><h3>{{ event.name }}</h3>{{ stars(event.stars) }}</header>
-    <p class="req"><b>{{ t('기간', 'Period') }}</b>{{ event.period }}</p>
     <p class="req"><b>{{ t('조건', 'Requirements') }}</b>{{ t(event.req_kor, event.req_eng) }}</p>
-    <p class="desc">{{ t(event.desc_kor, event.desc_eng) }}</p>
+    <p class="desc">{{ event.period }}<br>{{ t(event.desc_kor, event.desc_eng) }}</p>
     {{ level_list(event.levels) }}
-    <p class="reward"><span>{{ t('올클리어 보상', 'All clear reward') }}</span><b>{{ event.exp }} EXP</b></p>
+    {{ reward(event.exp) }}
   </article>
   {% else %}
-  <p class="empty">{{ t('지금은 진행 중인 이벤트가 없습니다.', 'There is no event going on right now.') }}</p>
+  <p class="empty">{{ t('준비중', 'Preparing') }}</p>
   {% endif %}
 </section>
 
 <section>
-  <h2>{{ t('일반 퀘스트', 'Normal quest') }} <small>{{ t('시간 제한 없이 도전 가능', 'Available with no time limit') }}</small></h2>
-  <form class="filter" id="filter" role="search" hidden>
-    <input id="search" type="search" autocomplete="off" aria-label="{{ t('검색', 'Search') }}" placeholder="{{ t('퀘스트, 곡, 제작자 검색', 'Search quest, song or creator') }}">
-    <fieldset>
-      <legend>{{ t('난이도', 'Difficulty') }}</legend>
-      {% for n in range(6) %}
-      <label><input type="radio" name="stars" value="{{ n }}"{% if n == 0 %} checked{% endif %}><span>{{ '★%d' % n if n else t('전체', 'All') }}</span></label>
-      {% endfor %}
-    </fieldset>
-  </form>
-  <p class="empty" id="none" role="status" hidden>{{ t('조건에 맞는 퀘스트가 없습니다.', 'No quest matches.') }}</p>
+  <div class="heading"><h2>{{ t('일반 퀘스트', 'Normal Quest') }}</h2><p>{{ t('시간 제한 없이 도전 가능', 'Can be tried without time limit') }}</p>
+    <form class="filter" id="filter" role="search" hidden>
+      <input id="search" type="search" autocomplete="off" aria-label="{{ t('퀘스트', 'Quest') }}">
+      <fieldset>
+        {% for n in range(1, 6) %}<label><input type="checkbox" name="stars" value="{{ n }}"><span>★{{ n }}</span></label>{% endfor %}
+      </fieldset>
+    </form>
+  </div>
   <div class="grid" id="quests">
     {% for quest in quests %}
-    <article class="quest c-{{ quest.color }}" id="quest-{{ quest.id }}" data-stars="{{ quest.stars }}">
+    <article class="card c-{{ quest.color }}" id="quest-{{ quest.id }}" data-stars="{{ quest.stars }}">
       <header><h3>{{ quest.name }}</h3>{{ stars(quest.stars) }}</header>
       <p class="req"><b>{{ t('조건', 'Requirements') }}</b>{{ t(*quest.req) }}
-        {% if quest.collab %}<a href="{{ base }}/collab#quest-{{ quest.id }}">{{ t('파트 보기', 'See parts') }}</a>{% endif %}</p>
+        {% if quest.collab %}<a href="{{ base }}/collab#quest-{{ quest.id }}">{{ t('퀘스트 세부 설명', 'Details in Quest') }}</a>{% endif %}</p>
       {{ level_list(quest.levels) }}
-      <p class="reward"><span>{{ t('올클리어 보상', 'All clear reward') }}</span><b>{{ quest.exp }} EXP</b></p>
+      {{ reward(quest.exp) }}
     </article>
     {% endfor %}
   </div>
@@ -63,20 +68,32 @@
 {% block script %}
 <script>
 {
+  // 타일 위에 올리면 행성이 그 타일로 옮겨 간다
+  const track = document.getElementById('track'), planets = track.querySelector('.planets');
+  const land = tile => {
+    planets.style.left = tile.offsetLeft + tile.offsetWidth / 2 + 'px';
+    planets.style.top = tile.offsetTop + tile.offsetHeight / 2 + 'px';
+  };
+  const tiles = [...track.querySelectorAll('a')];
+  let current = tiles[0];
+  for (const tile of tiles)
+    for (const type of ['pointerenter', 'focus']) tile.addEventListener(type, () => land(current = tile));
+  if (current) new ResizeObserver(() => land(current)).observe(track);
+
   const form = document.getElementById('filter');
-  const cards = [...document.querySelectorAll('#quests .quest')].map(el => ({
-    el, text: [...el.querySelectorAll('h3, .song')].map(e => e.textContent).join(' ').toLowerCase()
+  const cards = [...document.querySelectorAll('#quests .card')].map((el, i) => ({
+    el, tile: tiles[i], text: [...el.querySelectorAll('h3, .song')].map(e => e.textContent).join(' ').toLowerCase()
   }));
   const apply = () => {
     const words = form.search.value.toLowerCase().split(/\s+/).filter(Boolean);
-    const stars = form.stars.value;
-    let shown = 0;
-    for (const { el, text } of cards) {
-      el.hidden = !(words.every(w => text.includes(w)) && (stars === '0' || el.dataset.stars === stars));
-      shown += !el.hidden;
+    const stars = [...form.querySelectorAll(':checked')].map(e => e.value);
+    for (const { el, tile, text } of cards) {
+      el.hidden = !(words.every(w => text.includes(w)) && (!stars.length || stars.includes(el.dataset.stars)));
+      tile.classList.toggle('off', el.hidden);
     }
-    document.getElementById('none').hidden = shown > 0;
   };
+  // 걸러진 퀘스트의 타일을 누르면 필터를 풀고 그 퀘스트로 간다
+  track.addEventListener('click', e => { if (e.target.classList.contains('off')) { form.reset(); apply(); } });
   form.hidden = false;
   form.addEventListener('input', apply);
   form.addEventListener('submit', e => e.preventDefault());

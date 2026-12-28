@@ -40,8 +40,13 @@ def page(path, template, get_context=dict):
     app.get('/en' + path, response_class=HTMLResponse)(english)
 
 
+def quests_context():
+    quests = data.get_quests()
+    return {'quests': quests, 'track': data.get_track(quests), 'event': data.get_event()}
+
+
 page('/', 'home.html')
-page('/quests', 'quests.html', lambda: {'quests': data.get_quests(), 'event': data.get_event()})
+page('/quests', 'quests.html', quests_context)
 page('/collab', 'collab.html', lambda: {'quests': data.get_collab_quests()})
 page('/levels', 'levels.html', lambda: {'table': [(n, data.min_exp(n)) for n in range(1, 31)]})
 page('/tiers', 'tiers.html', lambda: {'challenges': data.get_challenges()})
@@ -56,6 +61,5 @@ def health():
 def database_unavailable(request: Request, exc):
     # 봇이 DB를 만들기 전이거나 DB를 잠시 읽지 못할 때
     return HTMLResponse('<!DOCTYPE html><meta charset="utf-8"><title>OHPS</title>'
-                        '<body style="background:#0b0b0b;color:#eee;font-family:sans-serif;padding:2rem">'
-                        '지금은 정보를 불러올 수 없어요. 잠시 후 다시 시도해 주세요.<br>'
-                        'The data is unavailable right now. Please try again later.', status_code=503)
+                        '<body style="background:#000;color:#fff;font:700 32px sans-serif;padding:2rem">OHPS 503',
+                        status_code=503)

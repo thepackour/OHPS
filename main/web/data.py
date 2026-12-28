@@ -16,7 +16,7 @@ COLLAB, EVENT = 1, 2
 REQUIREMENTS = {
     1: ('한손 클리어', 'One-handed clear'),
     2: ('한손 완벽한 플레이', 'One-handed Pure Perfect'),
-    3: ('한손 3키 클리어', 'One-handed 3 key clear'),
+    3: ('한손 3키 클리어', 'One-handed 3 key Clear'),
 }
 COLLAB_REQUIREMENT = ('원하는 파트 하나만 한손 클리어', 'Complete only one part you want')
 
@@ -41,7 +41,7 @@ def with_link(level):
     official = None if level['artist'] else re.match(r'[A-Z0-9]+-X\b', level['song'])
     if not url.startswith(('https://', 'http://')):
         kind, label, url = ('official', official[0], None) if official else (None, None, None)
-    elif 'youtu' in url: kind, label = 'youtube', 'YouTube'
+    elif 'youtu' in url: kind, label = 'youtube', 'Youtube'
     elif 'steamcommunity.com' in url: kind, label = 'workshop', 'Workshop'
     else: kind, label = 'download', 'Download'
     title = f"{level['artist']} - {level['song']}" if level['artist'] else level['song']
@@ -59,6 +59,16 @@ def get_quests():
         quest['req'] = COLLAB_REQUIREMENT if quest['collab'] else REQUIREMENTS.get(quest['req'], ('', ''))
         quest['levels'] = levels.get(quest['id'], [])
     return quests
+
+
+def get_track(quests):
+    """퀘스트를 얼불춤 타일처럼 잇는다. 같은 난이도는 오른쪽으로, 난이도가 오르면 위로 한 칸"""
+    col, row, tiles = 1, 1, []
+    for i, quest in enumerate(quests):
+        if i and quest['stars'] > quests[i - 1]['stars']: row += 1
+        elif i: col += 1
+        tiles.append({'quest': quest, 'col': col, 'row': row})
+    return {'tiles': tiles, 'cols': col, 'rows': row}
 
 
 def get_event():
