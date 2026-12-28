@@ -1,8 +1,6 @@
 import discord
 import datetime
 
-import numpy
-
 import main.calc as calc
 import main.db as db
 from main.calc import EXPtoLevel
@@ -11,244 +9,63 @@ from main.msgformat.variables import *
 import main.debug as debug
 
 
+FIELD_LIMIT = 1024
+
+
 class InvalidQuestType(Exception):
     def __str__(self):
         return "Invalid quest type"
 
 
-async def profile_embed(type: str, user: dict):
-    if type == 'level':
-        embed = discord.Embed(
-            title="유저 프로필ㅣUser Profile",
-            description="< 레벨ㅣLevel >",
-            colour=tier_list[user['tier']]['color']
-        )
-        embed.set_thumbnail(url=user['image_url'])
-        embed.add_field(
-            name="Username",
-            value=user['username'],
-            inline=False
-        )
-        embed.add_field(
-            name="레벨ㅣLevel",
-            value=int(calc.EXPtoLevel(user['exp'])),
-            inline=False
-        )
-        embed.add_field(
-            name="총 경험치ㅣTotal EXP",
-            value=user['exp'],
-            inline=False
-        )
-        embed.add_field(
-            name="다음 레벨까지 남은 경험치ㅣEXP left until next level",
-            value=int(numpy.subtract(calc.minEXP(calc.EXPtoLevel(user['exp']) + 1), user['exp'])),
-            inline=False
-        )
-        return embed
-    elif type == 'quest': # datebase 사용
-        level_list = []
-        level_clear_list = []
-        quest_list = []
-        quest_clear_list = []
-        try:
-            level_clear_list = db.find_level_clears(user['id'])
-            quest_clear_list = db.find_quest_clears(user['id'])
-
-            if level_clear_list:
-                level_id_list = [clear['level_id'] for clear in level_clear_list]
-                level_list = db.find_levels(level_id_list)
-            else: level_list = []
+def _level_fields(user):
+    level = int(calc.EXPtoLevel(user['exp']))
+    return [("레벨ㅣLevel", level),
+            ("총 경험치ㅣTotal EXP", user['exp']),
+            ("다음 레벨까지 남은 경험치ㅣEXP left until next level", int(calc.minEXP(level + 1)) - user['exp'])]
 
 
-            if quest_clear_list:
-                quest_id_list = [clear['quest_id'] for clear in level_clear_list]
-                quest_list = db.find_levels(quest_id_list)
-            else: quest_list = []
+def _quest_fields(user):
+    clears = []
+    for clear in db.find_level_clears(user['id']):
+        level = db.find_level(clear['level_id'])
+        title = f"{level['artist']} - {level['song']}" if level['artist'] else level['song']
+        clears.append(f"{db.find_quest_by_id(level['quest_id'])['name']}ㅣ{title}")
+    last_clear = clears[-1] if clears else "None"
+    clears += [f"{db.find_quest_by_id(clear['quest_id'])['name']}ㅣAll Clear" for clear in db.find_quest_clears(user['id'])]
 
-        except Exception as e:
-            debug.log("Failed to generate profile_embed", e=e)
+    # 디스코드는 한 칸에 1024자까지만 받는다. 넘치면 오래된 것부터 뺀다
+    text = "\n".join(clears) or "None"
+    while len(text) > FIELD_LIMIT:
+        clears.pop(0)
+        text = "...\n" + "\n".join(clears)
+    return [("마지막으로 완료한 퀘스트ㅣLastly Completed Quest", last_clear),
+            ("클리어한 퀘스트ㅣCompleted Quests", text)]
 
-        s = ""
-        last_clear = "None"
-        if level_list:
-            for clear in level_clear_list:
-                s += quest_list[clear['quest_id']]['name']
-                s += "ㅣ"
-                s += level_list[clear['level_id']]['artist']
-                s += " - "
-                s += level_list[clear['level_id']]['song']
-                s += "\n"
 
-            last_clear = s.split('\n')[-2] if s else "none"
+def _play_fields(user):
+    return [("사용하는 손ㅣMain Hand", user['main_hand'] or "None"),
+            ("사용하는 키 개수ㅣNumber of Keys", user['number_of_keys'] or "None"),
+            ("계단 방향ㅣMultiple Input Direction", user['multi_input_direction'] or "None"),
+            ("세부사항ㅣDetails", user['details'] or "None")]
 
-            if quest_list:
-                for clear in quest_clear_list:
-                    s += quest_list[clear['quest_id']]['name']
-                    s += "ㅣAll Clear\n"
-        else:
-            s = "None"
-            last_clear = "None"
 
-        embed = discord.Embed(
-            title="유저 프로필ㅣUser Profile",
-            description="< 퀘스트ㅣQuest >",
-            colour=tier_list[user['tier']]['color']
-        )
-        embed.set_thumbnail(url=user['image_url'])
-
-        embed.add_field(
-            name="Username",
-            value=user['username'],
-            inline=False
-        )
-        embed.add_field(
-            name="마지막으로 완료한 퀘스트ㅣLastly Completed Quest",
-            value=last_clear,
-            inline=False
-        )
-        embed.add_field(
-            name="클리어한 퀘스트ㅣCompleted Quests",
-            value=s,
-            inline=False
-        )
-        return embed
-    elif type == "play":
-        embed = discord.Embed(
-            title="유저 프로필ㅣUser Profile",
-            description="< 플레이 방식ㅣPlaying Style >",
-            colour=tier_list[user['tier']]['color']
-        )
-        embed.set_thumbnail(url=user['image_url'])
-        embed.add_field(
-            name="Username",
-            value=user['username'],
-            inline=False
-        )
-
-        embed.add_field(
-            name="사용하는 손ㅣMain Hand",
-            value=user['main_hand'],
-            inline=False
-        )
-        embed.add_field(
-            name="사용하는 키 개수ㅣNumber of Keys",
-            value=user['number_of_keys'],
-            inline=False
-        )
-        embed.add_field(
-            name="계단 방향ㅣMultiple Input Direction",
-            value=user['multi_input_direction'],
-            inline=False
-        )
-        embed.add_field(
-            name="세부사항ㅣDetails",
-            value=user['details'],
-            inline=False
-        )
-        return embed
-    elif type == 'all':  # datebase 사용
-        try:
-            level_clear_list = db.find_level_clears(user['id'])
-            quest_clear_list = db.find_quest_clears(user['id'])
-
-            if level_clear_list:
-                level_id_list = [clear['level_id'] for clear in level_clear_list]
-                level_list = db.find_levels(level_id_list)
-            else: level_list = []
-
-            if quest_clear_list:
-                quest_id_list = [clear['quest_id'] for clear in level_clear_list]
-                quest_list = db.find_levels(quest_id_list)
-            else: quest_list = []
-
-        except Exception as e:
-            debug.log("Failed to generate profile_embed", e=e)
-
-        s = ""
-        last_clear = "None"
-        if level_list:
-            for clear in level_clear_list:
-                s += quest_list[clear['quest_id']]['name']
-                s += "ㅣ"
-                s += level_list[clear['level_id']]['artist']
-                s += " - "
-                s += level_list[clear['level_id']]['song']
-                s += "\n"
-
-            last_clear = s.split('\n')[-2] if s else "None"
-
-            if quest_list:
-                for clear in quest_clear_list:
-                    s += quest_list[clear['quest_id']]['name']
-                    s += "ㅣAll Clear\n"
-        else:
-            s = "None"
-            last_clear = "None"
-
-        embed = discord.Embed(
-            title="유저 프로필ㅣUser Profile",
-            description="< 모두ㅣAll >",
-            colour=tier_list[user['tier']]['color']
-        )
-        embed.set_thumbnail(url=user['image_url'])
-
-        embed.add_field(
-            name="Username",
-            value=user['username'],
-            inline=False
-        )
-        embed.add_field(
-            name="레벨ㅣLevel",
-            value=int(calc.EXPtoLevel(['level'])),
-            inline=False
-        )
-        embed.add_field(
-            name="총 경험치ㅣTotal EXP",
-            value=user['exp'],
-            inline=False
-        )
-        embed.add_field(
-            name="다음 레벨까지 남은 경험치ㅣEXP left until next level",
-            value=int(numpy.subtract(calc.minEXP(calc.EXPtoLevel(user['exp']) + 1), user['exp'])),
-            inline=False
-        )
-        embed.add_field(
-            name="레벨ㅣLevel",
-            value=int(calc.EXPtoLevel(user['exp'])),
-            inline=False
-        )
-        embed.add_field(
-            name="마지막으로 완료한 퀘스트ㅣLastly Completed Quest",
-            value=last_clear,
-            inline=False
-        )
-        embed.add_field(
-            name="클리어한 퀘스트ㅣCompleted Quests",
-            value=s,
-            inline=False
-        )
-        embed.add_field(
-            name="사용하는 손ㅣMain Hand",
-            value=user['main_hand'],
-            inline=False
-        )
-        embed.add_field(
-            name="사용하는 키 개수ㅣNumber of Keys",
-            value=user['number_of_keys'],
-            inline=False
-        )
-        embed.add_field(
-            name="계단 방향ㅣMultiple Input Direction",
-            value=user['multi_input_direction'],
-            inline=False
-        )
-        embed.add_field(
-            name="세부사항ㅣDetails",
-            value=user['details'],
-            inline=False
-        )
-        return embed
-    return None
+async def profile_embed(type: str, user: dict): # database 사용
+    title, sections = {
+        'level': ("레벨ㅣLevel", (_level_fields,)),
+        'quest': ("퀘스트ㅣQuest", (_quest_fields,)),
+        'play': ("플레이 방식ㅣPlaying Style", (_play_fields,)),
+        'all': ("모두ㅣAll", (_level_fields, _quest_fields, _play_fields)),
+    }[type]
+    embed = discord.Embed(
+        title="유저 프로필ㅣUser Profile",
+        description=f"< {title} >",
+        colour=tier_list[user['tier']]['color']
+    )
+    embed.set_thumbnail(url=user['image_url'])
+    embed.add_field(name="Username", value=user['username'], inline=False)
+    for section in sections:
+        for name, value in section(user): embed.add_field(name=name, value=value, inline=False)
+    return embed
 
 
 async def quest_embed(quest): # database 사용

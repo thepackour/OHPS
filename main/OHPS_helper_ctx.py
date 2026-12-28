@@ -130,7 +130,7 @@ async def myprofile(interaction: discord.Interaction, range: str):
     user_id = str(interaction.user.id)
     try:
         user = db.find_user({'id': user_id})
-        user['image_url'] = interaction.user.avatar.url
+        user['image_url'] = interaction.user.display_avatar.url  # 프로필 사진이 없으면 기본 사진
 
         if range in ["level", "quest", "play", "all"]:
             embed = await msgformat.profile_embed(range, user)
