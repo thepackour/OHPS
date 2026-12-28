@@ -1,17 +1,12 @@
-"""웹사이트에 보여줄 데이터를 봇의 DB와 JSON에서 읽는다. DB는 읽기 전용으로만 연다."""
+"""API에서 받은 정보를 화면에 맞게 바꾼다. DB는 직접 열지 않는다."""
 import json
 import math
 import os
 import re
-import sqlite3
-from contextlib import closing
-from pathlib import Path
+import urllib.request
 
-from main.config import DB_PATH, EVENT_QUEST_INFO_PATH
-
-JSON_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'db', 'json')
-
-COLLAB, EVENT = 1, 2
+API_URL = os.getenv('OHPS_API_URL') or 'http://127.0.0.1:8001'
+CHARTS_PATH = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'db', 'json', 'charts.json')
 
 REQUIREMENTS = {
     1: ('한손 클리어', 'One-handed clear'),
@@ -23,15 +18,17 @@ COLLAB_REQUIREMENT = ('원하는 파트 하나만 한손 클리어', 'Complete o
 # 시트의 퀘스트 머리글 색 순서
 COLORS = ('red', 'orange', 'yellow', 'green', 'teal', 'blue', 'sky', 'purple', 'pink', 'brick')
 
-
-def _query(sql, params=()):
-    with closing(sqlite3.connect(f'{Path(DB_PATH).as_uri()}?mode=ro', uri=True, timeout=5)) as con:
-        con.row_factory = sqlite3.Row
-        return [dict(row) for row in con.execute(sql, params)]
+# 같은 서버 안의 API를 부르므로 프록시 설정을 쓰지 않는다
+_opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 
 
-def _load_json(filename):
-    with open(os.path.join(JSON_DIR, filename), encoding='utf-8') as f:
+def _get(path):
+    with _opener.open(f'{API_URL}/api{path}', timeout=5) as res:
+        return json.load(res)
+
+
+def _load_charts():
+    with open(CHARTS_PATH, encoding='utf-8') as f:
         return json.load(f)
 
 
@@ -48,17 +45,35 @@ def with_link(level):
     return {**level, 'title': title, 'url': url, 'link_kind': kind, 'link_label': label}
 
 
-def get_quests():
-    levels = {}
-    for level in _query('SELECT * FROM levels ORDER BY id'):
-        levels.setdefault(level['quest_id'], []).append(with_link(level))
-    quests = _query('SELECT * FROM quests WHERE type != ? ORDER BY stars, id', (EVENT,))
+def _with_style(quests):
     for i, quest in enumerate(quests):
         quest['color'] = COLORS[i % len(COLORS)]
-        quest['collab'] = quest['type'] == COLLAB
         quest['req'] = COLLAB_REQUIREMENT if quest['collab'] else REQUIREMENTS.get(quest['req'], ('', ''))
-        quest['levels'] = levels.get(quest['id'], [])
+        quest['levels'] = [with_link(level) for level in quest['levels']]
     return quests
+
+
+def get_quests():
+    return _with_style(_get('/quests'))
+
+
+def get_collab_quests():
+    # 퀘스트 색은 전체 목록에서의 순서로 정해지므로 퀘스트 화면과 맞춘다
+    colors = {quest['id']: quest['color'] for quest in get_quests()}
+    quests = _with_style(_get('/collab'))
+    for quest in quests: quest['color'] = colors[quest['id']]
+    return quests
+
+
+def get_event():
+    """진행 중인 이벤트 퀘스트. 없으면 None"""
+    event = _get('/event')
+    return event and {**event, 'levels': [with_link(level) for level in event['levels']]}
+
+
+def get_challenges():
+    """{티어 번호: [레벨, ...]}"""
+    return {int(tier): [with_link(level) for level in levels] for tier, levels in _get('/challenges').items()}
 
 
 def get_track(quests):
@@ -68,7 +83,7 @@ def get_track(quests):
     0은 오른쪽, 90은 위이고, 999(미드스핀)는 온 방향으로 되돌아간다. 0번 타일은 그리지 않는다.
     marks는 색을 칠할 타일 번호다. rabbit은 빨라지는 곳, snail은 느려지는 곳, twirl은 회전 방향이 바뀌는 곳이다.
     """
-    all_charts = _load_json('charts.json')
+    all_charts = _load_charts()
     points, spans, midspins, angle = [(0, 0)], [], set(), 0
     for quest in quests:
         chart = all_charts.get(str(quest['id']))
@@ -120,48 +135,6 @@ def _midspin(before, center):
         corners = [(back, half), (shoulder, half), (tip, 0), (shoulder, -half), (back, -half)]
         return _path([(x + a * dx - b * dy, y + a * dy + b * dx) for a, b in corners]) + 'Z'
     return {'edge': pentagon(-.5, 0, .29, .29), 'fill': pentagon(-.43, -.03, .22, .19), 'shape': 'midspin'}
-
-
-def get_event():
-    """진행 중인 이벤트 퀘스트. 없으면 None"""
-    try:
-        with open(EVENT_QUEST_INFO_PATH, encoding='utf-8') as f:
-            info = json.load(f)
-    except FileNotFoundError:
-        return None
-    if not info['open']: return None
-    return {**info['quest'], 'levels': [with_link(level) for level in info['levels'].values()]}
-
-
-def get_collab_quests():
-    done = {}
-    for row in _query('''
-        SELECT levels.quest_id, progress.part FROM collab_quest_progress AS progress
-        JOIN level_clears ON level_clears.id = progress.level_clear_id
-        JOIN levels ON levels.id = level_clears.level_id
-    '''):
-        done.setdefault(row['quest_id'], set()).add(row['part'])
-
-    all_parts = _load_json('collab_parts.json')
-    quests = [quest for quest in get_quests() if quest['collab']]
-    for quest in quests:
-        parts = all_parts.get(str(quest['id']), {})
-        for n, level in enumerate(quest['levels'], start=1):
-            level['rows'] = []
-            for row, info in parts.get(str(n), {}).items():
-                tiles = [{'start': start, 'end': end, 'done': f'{n}-{row}-{k}' in done.get(quest['id'], ())}
-                         for k, (start, end) in enumerate(info['tiles'], start=1)]
-                level['rows'].append({'name': row, 'ref': info['ref'], 'tiles': tiles,
-                                      'done': sum(tile['done'] for tile in tiles)})
-    return quests
-
-
-def get_challenges():
-    """{티어 번호: [레벨, ...]}"""
-    tiers = {}
-    for key, level in _load_json('challenge_levels.json').items():
-        tiers.setdefault(int(key.split('-')[0]), []).append(with_link(level))
-    return tiers
 
 
 def min_exp(level):

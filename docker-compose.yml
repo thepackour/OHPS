@@ -1,20 +1,47 @@
 name: ohps-helper
 
-# 밖에서 들어오는 요청이 없으므로 공용 web 네트워크에 붙이지 않고 ports도 열지 않는다
+# 밖에서 부르는 web과 api만 공용 web 네트워크에 붙인다. ports는 열지 않고 공용 nginx가 연결한다
+x-common: &common
+  image: ghcr.io/thepackour/ohps-helper:${IMAGE_TAG:-latest}
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options:
+      max-size: 10m
+      max-file: "3"
+
 services:
   ohps-helper-bot:
-    image: ghcr.io/thepackour/ohps-helper:${IMAGE_TAG:-latest}
+    <<: *common
     container_name: ohps-helper-bot
     env_file: .env
-    restart: unless-stopped
     mem_limit: 192m
     volumes:
       - data:/data
-    logging:
-      driver: json-file
-      options:
-        max-size: 10m
-        max-file: "3"
+
+  # ohps.sublumen.xyz/api
+  ohps-helper-api:
+    <<: *common
+    container_name: ohps-helper-api
+    command: ["python", "-m", "uvicorn", "main.api.app:app", "--host", "0.0.0.0", "--port", "8000", "--forwarded-allow-ips", "*"]
+    mem_limit: 96m
+    networks: [web, default]
+    volumes:
+      - data:/data:ro
+
+  # ohps.sublumen.xyz
+  ohps-helper-web:
+    <<: *common
+    container_name: ohps-helper-web
+    command: ["python", "-m", "uvicorn", "main.web.app:app", "--host", "0.0.0.0", "--port", "8000", "--forwarded-allow-ips", "*"]
+    environment:
+      OHPS_API_URL: http://ohps-helper-api:8000
+    mem_limit: 96m
+    networks: [web, default]
+
+networks:
+  web:
+    external: true
 
 volumes:
   data:

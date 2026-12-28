@@ -1,8 +1,16 @@
 # 서버 배포
 
-`main`에 병합하면 [Deploy 워크플로우](../.github/workflows/deploy.yml)가 이미지를 빌드해 `ghcr.io/thepackour/ohps-helper`에 올리고, SSH로 서버에 접속해 새 이미지로 봇을 다시 실행한다.
+`main`에 병합하면 [Deploy 워크플로우](../.github/workflows/deploy.yml)가 이미지를 빌드해 `ghcr.io/thepackour/ohps-helper`에 올리고, SSH로 서버에 접속해 새 이미지로 봇, API, 웹사이트를 다시 실행한다.
 
-봇은 sublumen 서버의 하위 서비스로, `~/sublumen/ohps-helper/` 폴더만 쓴다. 디스코드에 먼저 접속하기만 하고 밖에서 들어오는 요청은 없으므로 서브도메인, 인증서, nginx 설정, `web` 네트워크가 필요 없다.
+sublumen 서버의 하위 서비스로, `~/sublumen/ohps-helper/` 폴더만 쓴다. 세 컨테이너는 같은 이미지에서 실행 명령만 다르다.
+
+| 컨테이너 | 하는 일 | 주소 |
+|---|---|---|
+| `ohps-helper-bot` | 디스코드 봇. DB를 만들고 쓴다 | 없음 |
+| `ohps-helper-api` | DB를 읽어 JSON으로 준다 | `https://ohps.sublumen.xyz/api/` |
+| `ohps-helper-web` | API에서 정보를 받아 화면을 만든다 | `https://ohps.sublumen.xyz` |
+
+API와 웹사이트는 공용 `web` 네트워크에 붙고, 공용 nginx가 주소를 나눠 준다.
 
 서버에 필요한 것: SSH 접속(GitHub에서 접근 가능해야 함), Docker, Docker Compose v2.
 
@@ -40,6 +48,22 @@ ssh-keygen -t ed25519 -f ohps_deploy -N "" -C ohps-deploy
 ### 4. 실행
 Actions > Deploy > Run workflow를 누르거나 `main`에 병합한다. 같은 토큰으로 두 곳에서 실행하면 명령어에 중복으로 응답하므로 PC에서 돌리던 봇은 끈다.
 
+### 5. 도메인 연결
+서버의 `~/sublumen/proxy/`에서 한다. 4번까지 끝나 컨테이너가 떠 있어야 한다.
+
+1. DNS에 `ohps.sublumen.xyz` A 레코드를 추가한다. IP는 `sublumen.xyz`와 같다.
+2. 인증서를 받는다.
+   ```sh
+   cd ~/sublumen/proxy
+   docker compose run --rm --entrypoint certbot certbot \
+     certonly --webroot -w /var/www/certbot -d ohps.sublumen.xyz
+   ```
+3. 이 저장소의 [ohps.sublumen.xyz.conf](ohps.sublumen.xyz.conf)를 `nginx/conf.d/`에 넣는다.
+4. 검사하고 반영한다.
+   ```sh
+   docker compose exec nginx nginx -t && docker compose exec nginx nginx -s reload
+   ```
+
 ## 운영
 
 모두 서버의 `~/sublumen/ohps-helper`에서 실행한다.
@@ -48,6 +72,7 @@ Actions > Deploy > Run workflow를 누르거나 `main`에 병합한다. 같은 �
 |---|---|
 | 관리자 도구 | `docker compose exec ohps-helper-bot python -m main.admin` |
 | 로그 보기 | `docker compose logs -f --tail 100 ohps-helper-bot` |
+| API, 웹사이트 로그 | `docker compose logs -f --tail 100 ohps-helper-api ohps-helper-web` |
 | `.env` 수정 후 적용 | `docker compose up -d` |
 | 백업 | `docker compose exec ohps-helper-bot python -c "import sqlite3; sqlite3.connect('/data/ohps.db').backup(sqlite3.connect('/data/backup.db'))"` 후 `docker compose cp ohps-helper-bot:/data/backup.db .` |
 
@@ -65,4 +90,9 @@ nano event_quest_info.json   # "open": true
 docker compose cp event_quest_info.json ohps-helper-bot:/data/event_quest_info.json
 ```
 
-PC에서 실행할 때는 저장소의 `data/` 폴더를 쓴다(`OHPS_DATA_DIR`로 변경 가능).
+PC에서 실행할 때는 저장소의 `data/` 폴더를 쓴다(`OHPS_DATA_DIR`로 변경 가능). 웹사이트는 터미널 두 개에서 API와 함께 실행하고 http://127.0.0.1:8000 을 연다.
+
+```sh
+python -m uvicorn main.api.app:app --port 8001
+python -m uvicorn main.web.app:app --port 8000
+```

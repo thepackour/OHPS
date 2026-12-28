@@ -18,29 +18,34 @@ class WebTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         import uvicorn
+        from main.api import app as api, data as api_data
         from main.web import app, data
         tmp = tempfile.TemporaryDirectory()
         cls.addClassCleanup(tmp.cleanup)
         subprocess.run([sys.executable, '-c', 'import main.db'], cwd=ROOT, check=True, capture_output=True,
                        env={**os.environ, 'OHPS_DATA_DIR': tmp.name, 'PYTHONIOENCODING': 'utf-8'})
-        cls.data = data
+        cls.data, cls.api_data = data, api_data
         cls.db_path = os.path.join(tmp.name, 'ohps.db')
         cls.event_path = os.path.join(tmp.name, 'event_quest_info.json')
-        data.DB_PATH, data.EVENT_QUEST_INFO_PATH = cls.db_path, cls.event_path
+        api_data.DB_PATH, api_data.EVENT_QUEST_INFO_PATH = cls.db_path, cls.event_path
 
-        cls.server = uvicorn.Server(uvicorn.Config(app.app, port=0, log_level='error'))
-        thread = threading.Thread(target=cls.server.run)
-        thread.start()
-        cls.addClassCleanup(thread.join)
-        cls.addClassCleanup(setattr, cls.server, 'should_exit', True)
-        deadline = time.time() + 10
-        while not cls.server.started and time.time() < deadline: time.sleep(0.05)
-        cls.port = cls.server.servers[0].sockets[0].getsockname()[1]
+        def serve(asgi):
+            server = uvicorn.Server(uvicorn.Config(asgi, port=0, log_level='error'))
+            thread = threading.Thread(target=server.run)
+            thread.start()
+            cls.addClassCleanup(thread.join)
+            cls.addClassCleanup(setattr, server, 'should_exit', True)
+            deadline = time.time() + 10
+            while not server.started and time.time() < deadline: time.sleep(0.05)
+            return f'http://127.0.0.1:{server.servers[0].sockets[0].getsockname()[1]}'
 
-    def get(self, path):
+        cls.api_url, cls.web_url = serve(api.app), serve(app.app)
+        data.API_URL = cls.api_url
+
+    def get(self, path, base=None):
         opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
         try:
-            with opener.open(f'http://127.0.0.1:{self.port}{path}') as res: return res.status, res.read().decode()
+            with opener.open((base or self.web_url) + path) as res: return res.status, res.read().decode()
         except urllib.error.HTTPError as e:
             with e: return e.code, e.read().decode()
 
@@ -89,7 +94,7 @@ class WebTest(unittest.TestCase):
         quests = self.data.get_quests()
         track = self.data.get_track(quests)
         names = {str(quest['id']): quest['name'] for quest in quests}
-        for quest_id, chart in self.data._load_json('charts.json').items():
+        for quest_id, chart in self.data._load_charts().items():
             self.assertEqual(names[quest_id], chart['name'])
         ends = [(chart['tiles'][0]['edge'].split('L')[0][1:], chart['tiles'][-1]['edge'].split('L')[-1])
                 for chart in track['charts']]
@@ -97,8 +102,8 @@ class WebTest(unittest.TestCase):
             for a, b in zip(end.split(), start.split()): self.assertAlmostEqual(float(a), float(b), delta=.002)
 
     def test_midspin_goes_back(self):
-        self.addCleanup(setattr, self.data, '_load_json', self.data._load_json)
-        self.data._load_json = lambda _: {'1': {'angles': [0, 90, 999, 0]}}
+        self.addCleanup(setattr, self.data, '_load_charts', self.data._load_charts)
+        self.data._load_charts = lambda: {'1': {'angles': [0, 90, 999, 0]}}
         chart = self.data.get_track([{'id': 1}])['charts'][0]
         self.assertEqual(chart['line'], 'M1.000 0.000L1.000 -1.000L1.000 0.000L2.000 0.000')
         self.assertEqual([tile['shape'] for tile in chart['tiles']], [None, 'midspin', None, None])
@@ -107,11 +112,25 @@ class WebTest(unittest.TestCase):
         from main.calc import minEXP
         self.assertEqual([self.data.min_exp(n) for n in range(1, 61)], [int(minEXP(n)) for n in range(1, 61)])
 
+    def test_api_returns_json(self):
+        quests = json.loads(self.get('/api/quests', self.api_url)[1])
+        self.assertEqual(len(quests), 18)
+        self.assertTrue(all(quest['levels'] for quest in quests))
+        self.assertEqual(json.loads(self.get('/api/event', self.api_url)[1]), None)
+        self.assertEqual(self.get('/api/health', self.api_url)[0], 200)
+
     def test_missing_db(self):
-        self.data.DB_PATH = self.db_path + '.none'
-        self.addCleanup(setattr, self.data, 'DB_PATH', self.db_path)
+        self.api_data.DB_PATH = self.db_path + '.none'
+        self.addCleanup(setattr, self.api_data, 'DB_PATH', self.db_path)
+        self.assertEqual(self.get('/api/quests', self.api_url)[0], 503)
         self.assertEqual(self.get('/quests')[0], 503)
         self.assertEqual(self.get('/')[0], 200)
+
+    def test_api_down(self):
+        self.addCleanup(setattr, self.data, 'API_URL', self.data.API_URL)
+        self.data.API_URL = 'http://127.0.0.1:1'
+        self.assertEqual(self.get('/quests')[0], 503)
+        self.assertEqual(self.get('/health')[0], 200)
 
 
 if __name__ == '__main__':

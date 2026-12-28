@@ -1,5 +1,4 @@
 import os
-import sqlite3
 
 from fastapi import FastAPI, Request
 from fastapi.responses import HTMLResponse
@@ -57,9 +56,9 @@ def health():
     return {'status': 'ok'}
 
 
-@app.exception_handler(sqlite3.OperationalError)
-def database_unavailable(request: Request, exc):
-    # 봇이 DB를 만들기 전이거나 DB를 잠시 읽지 못할 때
+@app.exception_handler(OSError)  # urllib의 연결 오류와 시간 초과를 모두 포함한다
+def api_unavailable(request: Request, exc):
+    # API가 꺼져 있거나 API가 DB를 읽지 못할 때
     return HTMLResponse('<!DOCTYPE html><meta charset="utf-8"><title>OHPS</title>'
                         '<body style="background:#000;color:#fff;font:700 32px sans-serif;padding:2rem">OHPS 503',
                         status_code=503)
