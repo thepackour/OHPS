@@ -1,5 +1,5 @@
 /* 색은 OHPS Info 시트(퀘스트 머리글의 파스텔 10색, 링크 버튼, 디스코드), 네온 테두리는 OHPS 로고에서 가져왔다 */
-:root { color-scheme: dark; --card: #0c0c0e; --line: #ffffff1f; --ink: #f5f5f5; --dim: #b4b4b8; --c: #ccc; --fire: #ff5a4e; --ice: #58a6ff }
+:root { color-scheme: dark; --card: #0c0c0e; --line: #ffffff1f; --ink: #f5f5f5; --dim: #b4b4b8; --c: #ccc }
 .c-red { --c: #ea9999 } .c-orange { --c: #f9cb9c } .c-yellow { --c: #ffe599 } .c-green { --c: #b6d7a8 }
 .c-teal { --c: #a2c4c9 } .c-blue { --c: #a4c2f4 } .c-sky { --c: #9fc5e8 } .c-purple { --c: #b4a7d6 }
 .c-pink { --c: #d5a6bd } .c-brick { --c: #dd7e6b } .c-grey { --c: #ccc }
@@ -39,12 +39,6 @@ footer { display: flex; justify-content: space-between; gap: 24px; padding-block
 .discord { background: #7289da; box-shadow: 0 0 30px -4px #7289da; padding-block: 16px }
 .discord:hover { box-shadow: 0 0 40px #7289da }
 
-/* 얼불춤의 두 행성. 하나는 타일 위에 있고 다른 하나가 그 주위를 돈다 */
-.planets { position: absolute; z-index: 1; width: 0; height: 0; pointer-events: none; transition: left .08s linear, top .08s linear; animation: orbit 2.4s linear infinite }
-.planets i { position: absolute; width: var(--p); height: var(--p); margin: calc(var(--p) / -2); border-radius: 50%; background: var(--fire); box-shadow: 0 0 18px var(--fire) }
-.planets i + i { left: var(--reach); background: var(--ice); box-shadow: 0 0 18px var(--ice) }
-@keyframes orbit { to { rotate: 1turn } }
-
 .hero { grid-template-columns: 1fr 1fr; align-items: center; gap: 40px }
 .hero img { order: 1; width: 100%; height: auto; mask: linear-gradient(90deg, #0000, #000 8% 92%, #0000), linear-gradient(#0000, #000 5% 95%, #0000); mask-composite: intersect }
 .hero > div { display: grid; gap: 16px; justify-items: start }
@@ -72,7 +66,7 @@ footer { display: flex; justify-content: space-between; gap: 24px; padding-block
 .stage { display: grid }
 .stage > * { grid-area: 1 / 1 }
 .stage .title { position: relative; z-index: 2; align-self: start; justify-self: start; max-width: 450px }
-.track { --p: 26px; --reach: calc(100cqw / var(--cols)); position: relative; container-type: inline-size; display: grid; grid-template-columns: repeat(var(--cols), 1fr); align-self: end; padding-top: 30px }
+.track { position: relative; container-type: inline-size; display: grid; grid-template-columns: repeat(var(--cols), 1fr); align-self: end; padding-top: 30px }
 .track a { aspect-ratio: 1; border: 3px solid var(--c); background: linear-gradient(150deg, color-mix(in srgb, var(--c) 55%, #000), color-mix(in srgb, var(--c) 12%, #000)); box-shadow: 0 0 22px -6px var(--c); transition: background .2s, opacity .2s }
 .track a { position: relative }
 .track a:is(:hover, .here) { background: var(--c) }
@@ -80,8 +74,7 @@ footer { display: flex; justify-content: space-between; gap: 24px; padding-block
 .track a:nth-of-type(-n+9)::after { right: auto; left: 0 }
 .track a:is(:hover, :focus-visible)::after { display: block }
 .step { align-self: start; justify-self: start; translate: 0 -100%; padding-bottom: 9px; font-size: 19px; font-weight: 700; line-height: 1; white-space: nowrap; pointer-events: none }
-.track a.here ~ .planets i { box-shadow: 0 0 0 2px #000, 0 0 18px currentColor }
-.track.mini { --p: 7px; --reach: 9px; container-type: normal; flex: none; grid-template-columns: repeat(var(--cols), 9px); align-self: center; padding: 0; visibility: hidden; opacity: 0; transition: opacity .2s, visibility .2s }
+.track.mini { container-type: normal; flex: none; grid-template-columns: repeat(var(--cols), 9px); align-self: center; padding: 0; visibility: hidden; opacity: 0; transition: opacity .2s, visibility .2s }
 .mini.on { visibility: visible; opacity: 1 }
 .track.mini a { border-width: 1px; box-shadow: none }
 .mini .step { display: none }
@@ -217,5 +210,5 @@ a.chip:hover { background: var(--k); color: #000 }
 }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto }
-  *, .planets { animation: none !important; transition: none !important }
+  * { animation: none !important; transition: none !important }
 }

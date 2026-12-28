@@ -1,5 +1,5 @@
 {% extends 'base.html' %}
-{% from 'base.html' import link, stars, form_link, planets with context %}
+{% from 'base.html' import link, stars, form_link with context %}
 {% block title %}{{ t('퀘스트', 'Quest') }}ㅣOHPS{% endblock %}
 {% macro level_list(levels) %}
 <ul class="levels">
@@ -27,7 +27,6 @@
     {% for step in track.steps %}
     <span class="step" style="grid-area: {{ track.rows + 1 - step.row }} / {{ step.col }}" aria-hidden="true">★{{ step.stars }}</span>
     {% endfor %}
-    {{ planets() }}
   </nav>
 </div>
 
@@ -71,7 +70,7 @@
 {% block script %}
 <script>
 {
-  // 타일 하나가 퀘스트 하나, 층 하나가 난이도 하나다. 행성은 지금 보고 있는 퀘스트의 타일에 있다.
+  // 타일 하나가 퀘스트 하나, 층 하나가 난이도 하나다. 지금 보고 있거나 고른 퀘스트의 타일이 밝아진다.
   // 큰 길이 화면에서 사라지면 같은 길이 위쪽 메뉴에 작게 나온다
   const big = document.getElementById('track');
   const mini = document.createElement('div');
@@ -81,31 +80,16 @@
   mini.setAttribute('aria-hidden', 'true');
   for (const a of mini.querySelectorAll('a')) a.tabIndex = -1;
   document.querySelector('.lang').before(mini);
-  const tracks = [big, mini].map(el => ({ el, tiles: [...el.querySelectorAll('a')], planets: el.querySelector('.planets') }));
+  const tracks = [big, mini].map(el => ({ tiles: [...el.querySelectorAll('a')] }));
 
   const cards = [...document.querySelectorAll('#quests .card')].map((el, i) => ({
     el, i, text: [...el.querySelectorAll('h3, .song')].map(e => e.textContent).join(' ').toLowerCase()
   }));
 
-  let at = 0, target = 0, timer = null;
-  const place = () => {
-    for (const { tiles, planets } of tracks) {
-      const tile = tiles[at];
-      if (!tile) continue;
-      tiles.forEach((t, i) => t.classList.toggle('here', i === at));
-      planets.style.left = tile.offsetLeft + tile.offsetWidth / 2 + 'px';
-      planets.style.top = tile.offsetTop + tile.offsetHeight / 2 + 'px';
-    }
+  const go = at => {
+    for (const { tiles } of tracks) tiles.forEach((tile, i) => tile.classList.toggle('here', i === at));
     for (const { el, i } of cards) el.classList.toggle('here', i === at);
   };
-  // 길을 건너뛰지 않고 한 칸씩 지나간다
-  const walk = () => {
-    if (at === target) { timer = null; return; }
-    at += Math.sign(target - at);
-    place();
-    timer = setTimeout(walk, 60);
-  };
-  const go = i => { target = i; if (!timer) walk(); };
 
   const visible = () => cards.filter(c => !c.el.hidden);
   // 타일로 고른 퀘스트. 직접 스크롤하면 풀린다
@@ -126,8 +110,6 @@
     requestAnimationFrame(() => { queued = false; look(); });
   }, { passive: true });
   for (const { el, i } of cards) el.addEventListener('pointermove', () => go(i));
-  new ResizeObserver(place).observe(big);
-  new ResizeObserver(place).observe(mini);
 
   const form = document.getElementById('filter');
   const apply = () => {
@@ -148,7 +130,6 @@
   form.hidden = false;
   form.addEventListener('input', apply);
   form.addEventListener('submit', e => e.preventDefault());
-  place();
   apply();
 }
 </script>
