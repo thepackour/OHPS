@@ -23,11 +23,12 @@ services:
   ohps-api:
     <<: *common
     container_name: ohps-api
+    env_file: .env
     command: ["python", "-m", "uvicorn", "main.api.app:app", "--host", "0.0.0.0", "--port", "8000", "--forwarded-allow-ips", "*"]
     mem_limit: 96m
     networks: [web, default]
     volumes:
-      - data:/data:ro
+      - data:/data
 
   # ohps.sublumen.xyz
   ohps-web:

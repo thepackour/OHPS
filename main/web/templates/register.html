@@ -1,0 +1,48 @@
+{% extends 'base.html' %}
+{% block title %}{{ t('등록', 'Register') }}ㅣOHPS{% endblock %}
+{# 문구는 봇의 /register와 /details에 있던 것을 쓴다 #}
+{% set results = {
+  'registered': ('성공적으로 등록되었습니다! /myprofile로 프로필을 볼 수 있습니다!', 'Successfully registered! You can view your profile with /myprofile!'),
+  'submitted': ('성공적으로 제출되었습니다! /myprofile로 프로필을 볼 수 있습니다!', 'Successfully submitted! You can view your profile with /myprofile!'),
+  'wrong': ('잘못된 입력입니다. 다시 시도해주세요.', 'Wrong input. Please try again.'),
+  'error': ('오류가 발생했습니다. 다시 시도해주세요.', 'An error occurred. Please try again.'),
+} %}
+{% macro choices(name, ko, en, value, options) %}
+<fieldset>
+  <legend>{{ t(ko, en) }}</legend>
+  {% for option in options + ([value] if value and value not in options else []) %}
+  <label><input type="radio" name="{{ name }}" value="{{ option }}" required{% if option == value %} checked{% endif %}><span>{{ option }}</span></label>
+  {% endfor %}
+</fieldset>
+{% endmacro %}
+{% block main %}
+{% set profile = me.profile if me and me.profile else {} %}
+<div class="title">
+  <h1>{{ t('등록', 'Register') }}</h1>
+  <p>{{ t('타법의 세부사항을 등록 및 수정합니다.', 'Registers or edit the detailed info about your play') }}</p>
+</div>
+{% if result in results %}<p class="result {{ result }}" role="status">{{ t(*results[result]) }}</p>{% endif %}
+{% if not me %}
+<a class="button discord login" href="/api/auth/login?lang={{ lang }}"><b>{{ t('디스코드로 로그인', 'Login with Discord') }}</b></a>
+{% else %}
+<section class="card c-purple register">
+  <header>
+    <h2>{{ me.username }}</h2>
+    <form method="post" action="/api/auth/logout"><input type="hidden" name="lang" value="{{ lang }}"><button class="logout">{{ t('로그아웃', 'Logout') }}</button></form>
+  </header>
+  {% if not me.member %}
+  <p>{{ t('OHPS 디스코드 서버에 들어온 뒤 등록할 수 있습니다.', 'You can register after joining the OHPS Discord server.') }}</p>
+  <a class="button discord" href="{{ links.discord }}" target="_blank" rel="noopener"><b>{{ t('디스코드 서버 링크', 'Discord Server Link') }}</b></a>
+  {% else %}
+  <form class="fields" method="post" action="/api/register">
+    <input type="hidden" name="lang" value="{{ lang }}">
+    {{ choices('main_hand', '사용하는 손', 'Your main hand', profile.main_hand, ['Left', 'Right']) }}
+    {{ choices('multi_input_direction', '계단 방향', 'Multiple input direction', profile.multi_input_direction, ['L to R', 'R to L']) }}
+    <label>{{ t('사용하는 키', 'Keys that you use') }}<input type="text" name="number_of_keys" value="{{ profile.number_of_keys or '' }}" maxlength="255" autocomplete="off" required></label>
+    <label>{{ t('기타 세부사항', 'Other details') }}<textarea name="details" maxlength="1023" rows="4">{{ profile.details or '' }}</textarea></label>
+    <button class="button"><b>{{ t('수정', 'Edit') if me.profile else t('등록', 'Register') }}</b></button>
+  </form>
+  {% endif %}
+</section>
+{% endif %}
+{% endblock %}

@@ -4,8 +4,10 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
 from main.api import data
+from main.api.register import router
 
 app = FastAPI(title='OHPS API', docs_url=None, redoc_url=None, openapi_url=None)
+app.include_router(router)
 
 app.get('/api/quests')(data.get_quests)
 app.get('/api/collab')(data.get_collab_quests)

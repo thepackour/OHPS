@@ -100,6 +100,10 @@ jobs:
             echo "::error::서버에 ~/sublumen/ohps/.env가 없습니다 (docs/deploy.md 참고)"
             exit 1
           }
+          ssh ohps 'grep -q "^OHPS_CLIENT_ID=." ~/sublumen/ohps/.env && grep -q "^OHPS_CLIENT_SECRET=." ~/sublumen/ohps/.env' || {
+            echo "::error::서버의 .env에 OHPS_CLIENT_ID와 OHPS_CLIENT_SECRET을 채워 주세요 (docs/deploy.md 참고)"
+            exit 1
+          }
           scp docker-compose.yml ohps:sublumen/ohps/docker-compose.yml
 
           # 서버에 이미 있는 docker 로그인 정보를 건드리지 않도록 임시 설정 폴더로 로그인

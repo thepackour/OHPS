@@ -6,7 +6,7 @@ import numpy
 import datetime
 import os
 
-from main.config import read_task_queue, require_env, write_task_queue
+from main.config import SITE_URL, read_task_queue, require_env, write_task_queue
 import main.db as db
 import main.msgformat as msgformat
 import main.calc as calc
@@ -107,51 +107,20 @@ async def rank(interaction: discord.Interaction):
     else: await interaction.followup.send(embed=embed)
 
 
+REGISTER_MESSAGE = (f"[웹사이트](<{SITE_URL}/register>)에서 등록 및 수정할 수 있습니다!\n"
+                    f"You can register or edit on the [website](<{SITE_URL}/en/register>)!")
+NOT_REGISTERED_MESSAGE = (f"아직 등록되지 않았습니다. [웹사이트](<{SITE_URL}/register>)에서 등록해주세요!\n"
+                          f"You are not registered in the server. Register on the [website](<{SITE_URL}/en/register>)!")
+
+
 @bot.tree.command(name="register", description="서버에 등록합니다ㅣRegisters for the server")
 async def register(interaction: discord.Interaction):
-    await interaction.response.defer()
-    try:
-        db.add_user({'id': interaction.user.id, 'username': interaction.user.name})
-        delta_tier = int(os.getenv('DELTA_TIER'))
-        delta_tier_role = interaction.guild.get_role(int(delta_tier))
-        await interaction.user.add_roles(delta_tier_role)
-        await interaction.followup.send("성공적으로 등록되었습니다! `/myprofile`로 프로필을 볼 수 있습니다!\n"
-                                        "Successfully registered! You can view your profile with `/myprofile`!")
-    except db.exceptions.ExistingUser:
-        await interaction.followup.send("이미 등록된 유저입니다. `/myprofile`에서 프로필을 확인하세요.\n"
-                                        "You've been already registered. See your profile with `/myprofile`.")
-    except Exception as e:
-        print(e)
-        await interaction.followup.send("오류가 발생했습니다. 다시 시도해주세요.\n"
-                                        "An error occurred. Plase try again.")
+    await interaction.response.send_message(REGISTER_MESSAGE)
 
 
 @bot.tree.command(name="details", description="타법의 세부사항을 등록 및 수정합니다.ㅣRegisters or edit the detailed info about your play")
-@app_commands.describe(
-    leftright = "사용하는 손ㅣYour main hand (Left/Right)",
-    keys= "사용하는 키ㅣKeys that you use",
-    inout = "계단 방향ㅣMultiple input direction (L to R / R to L)",
-    details = "기타 세부사항ㅣOther details")
-async def details(interaction: discord.Interaction, leftright: str, keys: str, inout: str, details: str):
-    await interaction.response.defer()
-
-    try:
-        details_dict = {
-            'target_id': interaction.user.id,
-            'main_hand': leftright,
-            'number_of_keys': keys,
-            'multi_input_direction': inout,
-            'details': details
-        }
-        db.add_details(str(interaction.user.id), details_dict)
-        await interaction.followup.send("성공적으로 제출되었습니다! `/myprofile`로 프로필을 볼 수 있습니다!\n"
-                                        "Successfully submitted! You can view your profile with `/myprofile`!")
-    except db.NoSuchUser:
-        await interaction.followup.send("아직 등록되지 않았습니다. `/register`로 등록해주세요!\n"
-                                        "You are not registered in the server. `/register` to register!")
-    except db.InvalidDict:
-        await interaction.followup.send("오류가 발생했습니다. 다시 시도해주세요.\n"
-                                        "An error occurred. Plase try again.")
+async def details(interaction: discord.Interaction):
+    await interaction.response.send_message(REGISTER_MESSAGE)
 
 
 @bot.tree.command(name="myprofile", description="당신의 프로필 정보를 보여줍니다ㅣShows your profile's info")
@@ -170,8 +139,7 @@ async def myprofile(interaction: discord.Interaction, range: str):
 
     except db.NoSuchUser:
         debug.log("No such user", {'user_id': user_id})
-        await interaction.followup.send("아직 등록되지 않았습니다. `/register`로 등록해주세요!\n"
-                                        "You are not registered in the server. `/register` to register!")
+        await interaction.followup.send(NOT_REGISTERED_MESSAGE)
     except WrongInput:
         debug.log("Wrong input", {'range': range})
         await interaction.followup.send("잘못된 입력입니다. 다시 시도해주세요.\nWrong input. Please try again.")
@@ -199,7 +167,7 @@ async def level(interaction: discord.Interaction, level: int):
                 await interaction.followup.send(f"**{level} 레벨** 달성에 필요한 총 경험치는 **{calc_exp} EXP**, 현재 경험치보다 **{-1*difference}**만큼 낮습니다.\n"
                                                 f"The total EXP to reach **{level} level** is **{calc_exp} EXP**, **{-1*difference}** lower than your current EXP.")
         except db.NoSuchUser:
-            await interaction.followup.send("아직 등록되지 않았습니다. `/register`로 등록해주세요!\nYou are not registered in the server. `/register` to register!")
+            await interaction.followup.send(NOT_REGISTERED_MESSAGE)
         except Exception as e:
             debug.log("Exception occurred (not NoSuchUser)", e=e)
             await interaction.followup.send("오류가 발생했습니다. 다시 시도해주세요.\n"

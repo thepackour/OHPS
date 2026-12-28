@@ -1,4 +1,4 @@
-"""봇의 DB와 JSON에서 정보를 읽는다. DB는 읽기 전용으로만 연다."""
+"""봇의 DB와 JSON에서 정보를 읽고, 유저 등록을 저장한다."""
 import json
 import os
 import sqlite3
@@ -16,6 +16,12 @@ def _query(sql, params=()):
     with closing(sqlite3.connect(f'{Path(DB_PATH).as_uri()}?mode=ro', uri=True, timeout=5)) as con:
         con.row_factory = sqlite3.Row
         return [dict(row) for row in con.execute(sql, params)]
+
+
+def _save(sql, params):
+    # rw는 파일이 없을 때 새로 만들지 않는다. DB를 만드는 것은 봇이다
+    with closing(sqlite3.connect(f'{Path(DB_PATH).as_uri()}?mode=rw', uri=True, timeout=5)) as con, con:
+        con.execute(sql, params)
 
 
 def _load_json(filename):
@@ -74,3 +80,20 @@ def get_challenges():
     for key, level in _load_json('challenge_levels.json').items():
         tiers.setdefault(int(key.split('-')[0]), []).append(level)
     return tiers
+
+
+def find_user(user_id):
+    """등록한 내용. 등록하지 않은 유저면 None"""
+    rows = _query('SELECT main_hand, number_of_keys, multi_input_direction, details FROM users WHERE id = ?', (user_id,))
+    return rows[0] if rows else None
+
+
+def save_user(user, details):
+    """처음이면 등록하고, 이미 있으면 이름과 세부사항만 고친다."""
+    _save('''
+        INSERT INTO users (id, username, main_hand, number_of_keys, multi_input_direction, details)
+        VALUES (:id, :username, :main_hand, :number_of_keys, :multi_input_direction, :details)
+        ON CONFLICT (id) DO UPDATE SET
+            username = excluded.username, main_hand = excluded.main_hand, number_of_keys = excluded.number_of_keys,
+            multi_input_direction = excluded.multi_input_direction, details = excluded.details
+    ''', {'id': user['id'], 'username': user['username'], **details})
