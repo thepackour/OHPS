@@ -13,6 +13,9 @@ DB_PATH = os.path.join(DATA_DIR, "ohps.db")
 TASK_QUEUE_PATH = os.path.join(DATA_DIR, "task_queue.json")
 EVENT_QUEST_INFO_PATH = os.path.join(DATA_DIR, "event_quest_info.json")
 
+# 웹사이트 주소. 디스코드 개발자 포털에 등록한 주소와 같아야 로그인할 수 있다
+SITE_URL = "https://ohps.sublumen.xyz"
+
 os.makedirs(DATA_DIR, exist_ok=True)
 
 

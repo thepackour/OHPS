@@ -20,7 +20,7 @@ app.mount('/static', StaticFiles(directory=os.path.join(WEB_DIR, 'static')), nam
 templates = Jinja2Templates(directory=os.path.join(WEB_DIR, 'templates'))
 
 
-def page(path, template, get_context=dict):
+def page(path, template, get_context=lambda request: {}, headers=None):
     """한국어는 path, 영어는 /en + path에 같은 템플릿으로 보여준다."""
     def render(request: Request, lang: str):
         return templates.TemplateResponse(request, template, {
@@ -29,8 +29,9 @@ def page(path, template, get_context=dict):
             'path': path,
             'base': '' if lang == 'ko' else '/en',
             'links': LINKS,
-            **get_context(),
-        })
+            'username': data.get_username(request.headers.get('cookie')),
+            **get_context(request),
+        }, headers=headers)
 
     def korean(request: Request): return render(request, 'ko')
     def english(request: Request): return render(request, 'en')
@@ -39,16 +40,19 @@ def page(path, template, get_context=dict):
     app.get('/en' + path, response_class=HTMLResponse)(english)
 
 
-def quests_context():
+def quests_context(request):
     quests = data.get_quests()
     return {'quests': quests, 'track': data.get_track(quests), 'event': data.get_event()}
 
 
 page('/', 'home.html')
 page('/quests', 'quests.html', quests_context)
-page('/collab', 'collab.html', lambda: {'quests': data.get_collab_quests()})
-page('/levels', 'levels.html', lambda: {'table': [(n, data.min_exp(n)) for n in range(1, 31)]})
-page('/tiers', 'tiers.html', lambda: {'challenges': data.get_challenges()})
+page('/collab', 'collab.html', lambda request: {'quests': data.get_collab_quests()})
+page('/levels', 'levels.html', lambda request: {'table': [(n, data.min_exp(n)) for n in range(1, 31)]})
+page('/tiers', 'tiers.html', lambda request: {'challenges': data.get_challenges()})
+page('/register', 'register.html', lambda request: {
+    'me': data.get_me(request.headers.get('cookie')), 'result': request.query_params.get('result'),
+}, {'Cache-Control': 'no-store'})
 
 
 @app.get('/health')

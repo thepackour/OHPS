@@ -11,7 +11,7 @@ import urllib.error
 import urllib.request
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-PAGES = ('/', '/quests', '/collab', '/levels', '/tiers')
+PAGES = ('/', '/quests', '/collab', '/levels', '/tiers', '/register')
 
 
 class WebTest(unittest.TestCase):
@@ -111,6 +111,24 @@ class WebTest(unittest.TestCase):
     def test_exp_matches_bot(self):
         from main.calc import minEXP
         self.assertEqual([self.data.min_exp(n) for n in range(1, 61)], [int(minEXP(n)) for n in range(1, 61)])
+
+    def test_register_page(self):
+        self.assertIn('href="/api/auth/login?lang=en"', self.get('/en/')[1])
+        self.addCleanup(setattr, self.data, 'get_me', self.data.get_me)
+        def show(**me):
+            self.data.get_me = lambda cookie: {'id': '1', 'username': '<b>x', 'member': True, 'profile': None, **me}
+            status, html = self.get('/en/register?result=registered')
+            self.assertEqual(status, 200)
+            self.assertIn('&lt;b&gt;x', html)
+            self.assertIn('Successfully registered!', html)
+            return html
+        self.assertIn('action="/api/register"', show())
+        self.assertNotIn('action="/api/register"', show(member=False))
+        # 봇에서 자유롭게 적었던 값도 고를 수 있게 남긴다
+        html = show(profile={'main_hand': 'Right', 'number_of_keys': '"4', 'multi_input_direction': '둘 다', 'details': None})
+        for checked in ('Right', '둘 다'): self.assertIn(f'value="{checked}" required checked', html)
+        self.assertIn('value="&#34;4"', html)
+        self.assertEqual(html.count('type="radio"'), 5)
 
     def test_api_returns_json(self):
         quests = json.loads(self.get('/api/quests', self.api_url)[1])

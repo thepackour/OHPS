@@ -22,8 +22,8 @@ COLORS = ('red', 'orange', 'yellow', 'green', 'teal', 'blue', 'sky', 'purple', '
 _opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 
 
-def _get(path):
-    with _opener.open(f'{API_URL}/api{path}', timeout=5) as res:
+def _get(path, headers={}):
+    with _opener.open(urllib.request.Request(f'{API_URL}/api{path}', headers=headers), timeout=15) as res:
         return json.load(res)
 
 
@@ -74,6 +74,19 @@ def get_event():
 def get_challenges():
     """{티어 번호: [레벨, ...]}"""
     return {int(tier): [with_link(level) for level in levels] for tier, levels in _get('/challenges').items()}
+
+
+def get_username(cookie):
+    """화면 위쪽에 보여줄 이름. API가 꺼져 있어도 화면은 보여야 하므로 오류는 넘긴다"""
+    if not cookie: return None
+    try: user = _get('/auth/user', {'Cookie': cookie})
+    except OSError: return None
+    return user and user['username']
+
+
+def get_me(cookie):
+    """디스코드로 로그인한 유저. 로그인하지 않았으면 None"""
+    return _get('/me', {'Cookie': cookie}) if cookie else None
 
 
 def get_track(quests):

@@ -20,15 +20,17 @@ small { color: var(--dim); font-size: 14px; font-weight: 400 }
 
 .site { position: sticky; top: 0; z-index: 5; background: #000; border-bottom: 1px solid var(--line) }
 .site > div, main, footer { max-width: 1240px; margin-inline: auto; padding-inline: max(16px, 3vw) }
-.site > div { display: flex; align-items: center; gap: 28px; min-height: 64px }
+.site > div { display: flex; align-items: center; gap: 20px; min-height: 64px }
 .brand { font: 700 28px Quicksand, sans-serif; text-decoration: none; text-shadow: 0 0 14px #fff }
 .site nav { display: flex; flex: 1; gap: 6px }
-.site nav a { display: flex; align-items: center; min-height: 44px; padding-inline: 14px; border-radius: 12px; color: var(--dim); text-decoration: none; white-space: nowrap }
+.site nav a { display: flex; flex: none; align-items: center; min-height: 44px; padding-inline: 14px; border-radius: 12px; color: var(--dim); text-decoration: none; white-space: nowrap }
 .site nav a:hover { color: var(--c) }
 .site nav [aria-current] { color: var(--c); box-shadow: inset 0 0 0 2px var(--c), 0 0 16px -4px var(--c) }
 .lang { display: flex }
 .lang a { display: grid; place-items: center; min-width: 40px; min-height: 44px; color: #8c8c92; font-size: 14px; font-weight: 700; text-decoration: none }
 .lang [aria-current] { color: #fff }
+.account { flex: none; font-synthesis: none; max-width: 180px; padding: 7px 16px; border: 2px solid #fff; border-radius: 14px; font: 700 16px/1.6 Quicksand, Jua, sans-serif; text-decoration: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transition: background .15s, color .15s }
+.account:is(:hover, [aria-current]) { background: #fff; color: #000 }
 main { display: grid; grid-template-columns: minmax(0, 1fr); gap: 72px; padding-block: 56px 96px }
 main > section { display: grid; gap: 22px }
 footer { display: flex; justify-content: space-between; gap: 24px; padding-block: 28px 44px; color: var(--dim); font-size: 14px }
@@ -122,7 +124,7 @@ footer { display: flex; justify-content: space-between; gap: 24px; padding-block
 }
 
 .filter { display: flex; flex-wrap: wrap; gap: 10px; margin-left: auto }
-input:is([type=search], [type=number]) { min-height: 46px; padding: 8px 16px; border: 2px solid #ffffff59; border-radius: 14px; background: #000; color: var(--ink); font: inherit }
+input:is([type=search], [type=number], [type=text]), textarea { min-height: 46px; padding: 8px 16px; border: 2px solid #ffffff59; border-radius: 14px; background: #000; color: var(--ink); font: inherit }
 .filter [type=search] { width: 230px; padding-left: 44px; background: #000 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' fill='none' stroke='%23fff' stroke-width='2.4' stroke-linecap='round'%3E%3Ccircle cx='8.5' cy='8.5' r='6'/%3E%3Cpath d='m13 13 5 5'/%3E%3C/svg%3E") 14px 50% no-repeat }
 fieldset { display: flex; margin: 0; padding: 0; border: 0 }
 .filter label { position: relative }
@@ -208,6 +210,28 @@ a.chip:hover { background: var(--k); color: #000 }
 .elevation h3 { margin-top: 14px; font-family: inherit; font-size: 16px }
 .elevation ol { padding-left: 20px; list-style: decimal }
 
+button.button { border: 0; font: inherit; line-height: 1.35; cursor: pointer }
+.result { padding: 16px 22px; border: 2px solid #b6d7a8; border-radius: 18px }
+.result:is(.wrong, .error) { border-color: #ea9999 }
+.register { gap: 20px; max-width: 760px; padding-bottom: 26px }
+.register > header h2:not(#_) { letter-spacing: 0; font-family: Quicksand, Jua, sans-serif; font-weight: 700 }
+.register > .button { align-self: start }
+.logout { min-height: 44px; padding: 0 16px; border: 2px solid #ffffff59; border-radius: 14px; background: #000; color: var(--ink); font: inherit; cursor: pointer }
+.logout:hover { border-color: #fff }
+.fields { display: grid; grid-template-columns: 1fr 1fr; gap: 22px 28px }
+.fields > label { display: grid; grid-column: 1 / -1; gap: 6px }
+.fields > label, .fields legend { color: var(--c); font-weight: 700 }
+.fields legend { padding: 0; margin-bottom: 6px }
+.fields :is([type=text], textarea) { width: 100%; font-weight: 400; resize: vertical }
+.fields fieldset { flex-wrap: wrap }
+.fields fieldset label { position: relative; flex: 1 }
+.fields [type=radio] { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer }
+.fields fieldset span { display: grid; place-items: center; min-height: 46px; padding-inline: 14px; margin-left: -2px; border: 2px solid #ffffff59; background: #000; color: var(--ink); font-weight: 500 }
+.fields legend + label span { margin-left: 0; border-radius: 14px 0 0 14px } .fields fieldset label:last-child span { border-radius: 0 14px 14px 0 }
+.fields :checked + span { border-color: var(--c); background: var(--c); color: #000; font-weight: 700 }
+.fields :focus-visible + span { outline: 3px solid #fff; outline-offset: 2px }
+.fields .button { grid-column: 1 / -1; padding: 13px 34px }
+
 @media (max-width: 1000px) {
   .site > div { flex-wrap: wrap; column-gap: 16px; padding-top: 6px }
   .brand { flex: 1 }
@@ -227,10 +251,15 @@ a.chip:hover { background: var(--k); color: #000 }
   .steps a:nth-child(n) { translate: none; min-height: 112px; font-size: 20px }
   .steps a:nth-child(3) { order: 2 } .steps a:nth-child(4) { order: 1 }
   .forms, .commands { grid-template-columns: minmax(0, 1fr); gap: 12px }
+  .fields { grid-template-columns: minmax(0, 1fr) }
   .track svg { height: 320px }
   .track button { top: 160px; width: 46px; height: 46px }
   .track .name { font-size: 17px }
-  .mini { width: 110px; height: 40px }
+  .site > div { column-gap: 10px }
+  .brand { flex: none; margin-right: auto }
+  .site nav a { padding-inline: 9px; font-size: 15px }
+  .account { max-width: 104px; padding-inline: 12px; font-size: 15px }
+  .mini { flex: 1 1 0; max-width: 76px; height: 40px }
   .grid { gap: 20px }
   .card { padding: 18px 16px 14px; border-radius: 22px }
   .card > header :is(h2, h3) { font-size: 23px }

@@ -7,7 +7,7 @@ sublumen 서버의 하위 서비스로, `~/sublumen/ohps/` 폴더만 쓴다. 세
 | 컨테이너 | 하는 일 | 주소 |
 |---|---|---|
 | `ohps-bot` | 디스코드 봇. DB를 만들고 쓴다 | 없음 |
-| `ohps-api` | DB를 읽어 JSON으로 준다 | `https://ohps.sublumen.xyz/api/` |
+| `ohps-api` | DB를 읽어 JSON으로 주고, 디스코드 로그인과 유저 등록을 처리한다 | `https://ohps.sublumen.xyz/api/` |
 | `ohps-web` | API에서 정보를 받아 화면을 만든다 | `https://ohps.sublumen.xyz` |
 
 API와 웹사이트는 공용 `web` 네트워크에 붙고, 공용 nginx가 주소를 나눠 준다.
@@ -23,6 +23,8 @@ API와 웹사이트는 공용 `web` 네트워크에 붙고, 공용 nginx가 주�
 mkdir -p ~/sublumen/ohps && nano ~/sublumen/ohps/.env
 chmod 600 ~/sublumen/ohps/.env
 ```
+
+웹사이트의 디스코드 로그인에는 [디스코드 개발자 포털](https://discord.com/developers/applications)에서 봇 애플리케이션의 OAuth2 메뉴를 쓴다. Redirects에 `https://ohps.sublumen.xyz/api/auth/callback`을 추가하고, Client ID와 Client Secret을 `.env`에 넣는다. Client Secret을 바꾸면 로그인한 유저는 모두 다시 로그인해야 한다.
 
 이 계정은 `sudo` 없이 `docker ps`가 실행되어야 한다.
 
@@ -58,7 +60,7 @@ Actions > Deploy > Run workflow를 누르거나 `main`에 병합한다. 같은 �
    docker compose run --rm --entrypoint certbot certbot \
      certonly --webroot -w /var/www/certbot -d ohps.sublumen.xyz
    ```
-3. 이 저장소의 [ohps.sublumen.xyz.conf](../deploy/nginx/ohps.sublumen.xyz.conf)를 `nginx/conf.d/`에 넣는다.
+3. 이 저장소의 [ohps.sublumen.xyz.conf](../deploy/nginx/ohps.sublumen.xyz.conf)를 `nginx/conf.d/`에 넣는다. 폴더가 root 소유라 `sudo`가 필요하다.
 4. 검사하고 반영한다.
    ```sh
    docker compose exec nginx nginx -t && docker compose exec nginx nginx -s reload
