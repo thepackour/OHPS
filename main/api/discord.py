@@ -1,4 +1,5 @@
-"""디스코드 API. 로그인한 유저의 정보를 받고, OHPS 서버에 있는지 확인하고, 티어 역할을 준다."""
+"""디스코드 API. 로그인한 유저의 정보를 받고, OHPS 서버에 있는지 확인하고, 티어 역할을 주고, 봇 프로필 이미지를 바꾼다."""
+import base64
 import json
 import os
 import urllib.error
@@ -18,10 +19,13 @@ class NotMember(Exception):
     """OHPS 디스코드 서버에 없는 유저"""
 
 
-def _call(method, path, authorization=None, form=None):
+def _call(method, path, authorization=None, form=None, data=None):
     headers = {'User-Agent': f'DiscordBot ({SITE_URL}, 1.0)'}
     if authorization: headers['Authorization'] = authorization
     body = urllib.parse.urlencode(form).encode() if form else b'' if method == 'PUT' else None
+    if data is not None:
+        headers['Content-Type'] = 'application/json'
+        body = json.dumps(data).encode()
     request = urllib.request.Request(API_URL + path, data=body, headers=headers, method=method)
     with urllib.request.urlopen(request, timeout=10) as res:
         text = res.read()
@@ -68,3 +72,8 @@ def is_member(user_id):
 def give_delta_tier(user_id):
     """δ 티어 역할을 준다. 서버에 없는 유저면 NotMember"""
     _call_member('PUT', user_id, f"/roles/{os.environ['DELTA_TIER']}")
+
+
+def set_avatar(png):
+    image = 'data:image/png;base64,' + base64.b64encode(png).decode()
+    _call('PATCH', '/users/@me', f"Bot {os.environ['OHPS_TOKEN']}", data={'avatar': image})

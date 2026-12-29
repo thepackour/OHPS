@@ -1,5 +1,6 @@
 import json
 import os
+import time
 
 from dotenv import load_dotenv
 
@@ -12,6 +13,9 @@ DATA_DIR = os.getenv("OHPS_DATA_DIR") or os.path.join(ROOT_DIR, "data")
 DB_PATH = os.path.join(DATA_DIR, "ohps.db")
 TASK_QUEUE_PATH = os.path.join(DATA_DIR, "task_queue.json")
 EVENT_QUEST_INFO_PATH = os.path.join(DATA_DIR, "event_quest_info.json")
+MAINTENANCE_PATH = os.path.join(DATA_DIR, "maintenance.json")  # 관리자 도구가 쓴다
+HEARTBEAT_PATH = os.path.join(DATA_DIR, "heartbeat.json")  # 봇이 디스코드에 연결된 동안 쓴다
+AVATAR_PATH = os.path.join(DATA_DIR, "avatar.json")  # ohps-status가 마지막으로 올린 프로필 이미지
 
 # 웹사이트 주소. 디스코드 개발자 포털에 등록한 주소와 같아야 로그인할 수 있다
 SITE_URL = "https://ohps.sublumen.xyz"
@@ -33,13 +37,34 @@ def write_json(path, data):
     os.replace(tmp_path, path)
 
 
-def read_task_queue():
+def read_json(path, default):
     try:
-        with open(TASK_QUEUE_PATH, 'r', encoding='utf-8') as f:
+        with open(path, 'r', encoding='utf-8') as f:
             return json.load(f)
     except FileNotFoundError:
-        return []
+        return default
+
+
+def read_task_queue():
+    return read_json(TASK_QUEUE_PATH, [])
 
 
 def write_task_queue(tasks):
     write_json(TASK_QUEUE_PATH, tasks)
+
+
+def read_maintenance():
+    # 정식으로 열기 전이므로, 관리자 도구에서 끄기 전까지는 개발 중으로 본다
+    return read_json(MAINTENANCE_PATH, True)
+
+
+def write_maintenance(on):
+    write_json(MAINTENANCE_PATH, on)
+
+
+def read_heartbeat():
+    return read_json(HEARTBEAT_PATH, 0)
+
+
+def write_heartbeat():
+    write_json(HEARTBEAT_PATH, time.time())

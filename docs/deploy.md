@@ -1,14 +1,15 @@
 # 서버 배포
 
-`main`에 병합하면 [Deploy 워크플로우](../.github/workflows/deploy.yml)가 이미지를 빌드해 `ghcr.io/thepackour/ohps-helper`에 올리고, SSH로 서버에 접속해 새 이미지로 봇, API, 웹사이트를 다시 실행한다.
+`main`에 병합하면 [Deploy 워크플로우](../.github/workflows/deploy.yml)가 이미지를 빌드해 `ghcr.io/thepackour/ohps-helper`에 올리고, SSH로 서버에 접속해 새 이미지로 봇, API, 웹사이트, 상태 확인을 다시 실행한다.
 
-sublumen 서버의 하위 서비스로, `~/sublumen/ohps/` 폴더만 쓴다. 세 컨테이너는 같은 이미지에서 실행 명령만 다르다.
+sublumen 서버의 하위 서비스로, `~/sublumen/ohps/` 폴더만 쓴다. 네 컨테이너는 같은 이미지에서 실행 명령만 다르다.
 
 | 컨테이너 | 하는 일 | 주소 |
 |---|---|---|
 | `ohps-bot` | 디스코드 봇. DB를 만들고 쓴다 | 없음 |
 | `ohps-api` | DB를 읽어 JSON으로 주고, 디스코드 로그인과 유저 등록을 처리한다 | `https://ohps.sublumen.xyz/api/` |
 | `ohps-web` | API에서 정보를 받아 화면을 만든다 | `https://ohps.sublumen.xyz` |
+| `ohps-status` | 나머지 셋이 정상인지 1분마다 확인하고 봇 프로필 이미지를 바꾼다 | 없음 |
 
 API와 웹사이트는 공용 `web` 네트워크에 붙고, 공용 nginx가 주소를 나눠 준다.
 
@@ -75,12 +76,26 @@ Actions > Deploy > Run workflow를 누르거나 `main`에 병합한다. 같은 �
 | 관리자 도구 | `docker compose exec ohps-bot python -m main.admin` |
 | 로그 보기 | `docker compose logs -f --tail 100 ohps-bot` |
 | API, 웹사이트 로그 | `docker compose logs -f --tail 100 ohps-api ohps-web` |
+| 상태 확인 로그 | `docker compose logs -f --tail 100 ohps-status` |
 | `.env` 수정 후 적용 | `docker compose up -d` |
 | 백업 | `docker compose exec ohps-bot python -c "import sqlite3; sqlite3.connect('/data/ohps.db').backup(sqlite3.connect('/data/backup.db'))"` 후 `docker compose cp ohps-bot:/data/backup.db .` |
 
+### 봇 프로필 이미지
+
+이미지는 자주 바꾸지 않고, 유저가 알아야 하고 오래 이어지는 상태만 나타낸다. 위에 있는 상태가 먼저다.
+
+| 상태 | 이미지 | 바뀌는 때 |
+|---|---|---|
+| 정식으로 열기 전, 예고한 점검 | `</>` | 관리자 도구의 `7. status`에서 직접 켜고 끈다. 처음에는 켜져 있다 |
+| 장애 | 주황색 `*;` | 봇, 웹사이트, API, DB 중 하나라도 10분 동안 멈추면. 10분 동안 정상이면 돌아온다 |
+| 만우절 | `&\|^` | 4월 1일 하루 (한국 시간) |
+| 정상 | `>_` | 그 밖의 모든 때 |
+
+점검이 켜져 있으면 봇의 상태 메시지에 "under development"가 나온다. 서버 전체나 인터넷이 끊기면 `ohps-status`도 멈추므로 이미지가 바뀌지 않는다. 이미지 파일은 `main/status/images/`에 있고, 바꿔서 배포하면 새 이미지로 다시 올린다.
+
 ## 데이터
 
-DB, 알림 대기열(`task_queue.json`), 이벤트 퀘스트 정보(`event_quest_info.json`)는 `ohps-helper-data` 볼륨(`/data`)에 있고 재시작하거나 새로 배포해도 남는다. `docker compose down -v`는 이 볼륨까지 지우므로 쓰지 않는다.
+DB, 알림 대기열(`task_queue.json`), 이벤트 퀘스트 정보(`event_quest_info.json`), 점검 여부(`maintenance.json`)는 `ohps-helper-data` 볼륨(`/data`)에 있고 재시작하거나 새로 배포해도 남는다. `docker compose down -v`는 이 볼륨까지 지우므로 쓰지 않는다.
 
 `main/db/json/`의 퀘스트와 레벨은 DB가 비어 있을 때 한 번만 들어간다. 그 뒤에는 파일을 고쳐도 반영되지 않으므로 관리자 도구로 수정한다.
 

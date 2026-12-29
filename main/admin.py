@@ -3,7 +3,7 @@ import sqlite3
 
 import numpy
 
-from main.config import DB_PATH, read_task_queue, write_task_queue
+from main.config import DB_PATH, read_maintenance, read_task_queue, write_maintenance, write_task_queue
 
 
 class QuitWhilePrompting(Exception):
@@ -855,6 +855,22 @@ def challenges():
             else: print("Invalid input (only digit)")
 
 
+def status():
+    while True:
+        print("---------- /status ---------- \n"
+              f"maintenance: {'on' if read_maintenance() else 'off'} \n"
+              "1. turn on maintenance (before opening, announced maintenance) \n"
+              "2. turn off maintenance \n"
+              "0. exit \n")
+
+        cmd = input("> ")
+
+        if cmd == '0':
+            break
+        elif cmd in ('1', '2'):
+            write_maintenance(cmd == '1')
+            print("Updated maintenance (the bot's avatar changes in about a minute)")
+
 
 def main():
     while True:
@@ -865,6 +881,7 @@ def main():
               "4. quests \n"
               "5. collab \n"
               "6. challenges \n"
+              "7. status \n"
               "0. exit \n")
 
         cmd = input("> ")
@@ -876,6 +893,7 @@ def main():
         elif cmd == "4": quests()
         elif cmd == "5": collab()
         elif cmd == "6": challenges()
+        elif cmd == "7": status()
 
 
 main()

@@ -40,6 +40,18 @@ services:
     mem_limit: 96m
     networks: [web, default]
 
+  # 상태를 확인해 봇 프로필 이미지를 바꾼다
+  ohps-status:
+    <<: *common
+    container_name: ohps-status
+    env_file: .env
+    command: ["python", "-m", "main.status.app"]
+    environment:
+      OHPS_WEB_URL: http://ohps-web:8000
+    mem_limit: 64m
+    volumes:
+      - data:/data
+
 networks:
   web:
     external: true
