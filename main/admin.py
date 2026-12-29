@@ -212,58 +212,39 @@ def clears():
                         ''', (u['exp'] + l['exp'], user_id))
                         print("Updated user's exp")
 
-                        data = read_task_queue()
-                        data.append({
+                        tasks = [{
                             'type': 'level clear',
                             'submitted_at': created_at,
                             'user_id': user_id,
-                            'level_id': level_id,
+                            'level_id': l['id'],
                             'exp_before': u['exp'],
                             'exp_after': u['exp'] + l['exp']
-                        })
-                        write_task_queue(data)
-                        print("Added task")
+                        }]
 
+                        # 이 유저가 퀘스트의 모든 레벨을 깼고, 아직 올클리어 기록이 없을 때만 추가한다
+                        quest_id = l['quest_id']
                         cur.execute('''
-                        SELECT quest_id FROM levels WHERE id = ? LIMIT 1 
-                        ''', (level_id,))
-                        quest_id = cur.fetchone()[0]
-                        cur.execute('''
-                        SELECT id FROM levels WHERE quest_id = ?
-                        ''', (quest_id,))
-                        level_id_list = [dict(_)['id'] for _ in cur.fetchall()]
-                        cte_q = 'SELECT '
-                        cte_q += ' UNION ALL SELECT '.join(str(_) for _ in level_id_list)
-
-                        query = f'''
-                        WITH target_ids(id) AS (
-                            {cte_q}
-                        )
-                        SELECT
-                            t.id,
-                            CASE WHEN lc.level_id IS NOT NULL THEN 1 ELSE 0 END AS e
-                        FROM target_ids t
-                        LEFT JOIN level_clears lc ON t.id = lc.level_id;'''
-                        cur.execute(query)
-                        lst = cur.fetchall()
-                        if all([dict(_)['e'] for _ in lst]):
+                        SELECT NOT EXISTS (
+                            SELECT 1 FROM levels WHERE quest_id = :quest_id AND id NOT IN (
+                                SELECT level_id FROM level_clears WHERE user_id = :user_id)
+                        ) AND NOT EXISTS (
+                            SELECT 1 FROM quest_clears WHERE quest_id = :quest_id AND user_id = :user_id)
+                        ''', {'quest_id': quest_id, 'user_id': user_id})
+                        if cur.fetchone()[0]:
                             cur.execute('''
                             INSERT INTO quest_clears
                             (user_id, quest_id, created_at) VALUES (?, ?, ?)
                             ''', (user_id, quest_id, created_at))
                             print("Added new quest_clear")
 
-                            cur.execute('''
-                            SELECT exp FROM quests WHERE id = ? LIMIT 1 
-                            ''')
+                            cur.execute('''SELECT exp FROM quests WHERE id = ?''', (quest_id,))
                             exp = cur.fetchone()[0]
                             cur.execute('''
                             UPDATE users SET exp = ? WHERE id = ?
                             ''', (u['exp'] + l['exp'] + exp, user_id))
                             print("Updated user's exp")
 
-                            data = read_task_queue()
-                            data.append({
+                            tasks.append({
                                 'type': 'quest clear',
                                 'submitted_at': created_at,
                                 'user_id': user_id,
@@ -271,10 +252,10 @@ def clears():
                                 'exp_before': u['exp'] + l['exp'],
                                 'exp_after': u['exp'] + l['exp'] + exp
                             })
-                            write_task_queue(data)
-                            print("Added task")
                         con.commit()
                         print("Committed")
+                        write_task_queue(read_task_queue() + tasks)  # 저장에 실패한 기록은 알리지 않는다
+                        print("Added task")
 
                     elif l: print("No such user")
                     else: print("No such level")
@@ -283,7 +264,7 @@ def clears():
         elif cmd == '2':
             print("---------- /clears/add_quest_clear ---------- \n")
             user_id = input("user_id: ")
-            quest_id = input("level_id: ")
+            quest_id = input("quest_id: ")
             created_at = input(f"created_at (ex. {datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S')}): ")
 
             if input("Confirm? (y/n): ") == 'y':
@@ -780,9 +761,9 @@ def challenges():
                             t.id,
                             CASE WHEN lc.level IS NOT NULL THEN 1 ELSE 0 END AS e
                         FROM target_ids t
-                        LEFT JOIN challenge_submission lc ON t.id = lc.level;
+                        LEFT JOIN challenge_submission lc ON t.id = lc.level AND lc.user_id = ?;
                     '''
-                    cur.execute(query)
+                    cur.execute(query, (user_id,))
 
                     lst = cur.fetchall()
 

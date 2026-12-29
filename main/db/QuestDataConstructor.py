@@ -49,7 +49,7 @@ def quest_data_constructor(cursor, quest: dict):
     latest_s = ""
     for i, level in enumerate(level_list, start=1):
         level_s += f"**Level #{i}** \n"
-        level_s += msgformat.level_str(level)
+        level_s += msgformat.level_str(level) + "\n"
 
         cursor.execute('''
         SELECT * FROM level_clears 
@@ -180,7 +180,7 @@ def event_quest_data_constructor(cursor, quest: dict):
     for i, level in level_list.items():
         level_id_list.append(level['level_id'])
         level_s += f"**Level #{i}** \n"
-        level_s += msgformat.level_str(level)
+        level_s += msgformat.level_str(level) + "\n"
 
         cursor.execute('''
             SELECT * FROM level_clears 

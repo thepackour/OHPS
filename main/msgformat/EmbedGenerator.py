@@ -246,9 +246,11 @@ async def leaderboard_embed():
 
 
 async def notice_embed(entry: dict):
+    embed = None
     try:
         if entry['type'] == 'level clear':
-            q = db.find_quest_by_id(entry['quest_id'])
+            played_level = db.find_level(entry['level_id'])
+            q = db.find_quest_by_id(played_level['quest_id'])
             embed = discord.Embed(
                 title='레벨 클리어ㅣLevel Clear',
                 description=f'Submitted on {entry['submitted_at']}',
@@ -256,12 +258,13 @@ async def notice_embed(entry: dict):
             )
             embed.add_field(
                 name="플레이어 이름ㅣPlayer name",
-                value=db.find_user(entry['user_id'])['name'],
+                value=db.find_user({'id': entry['user_id']})['username'],
                 inline=True
             )
             exp_s = f"{entry['exp_before']} EXP → {entry['exp_after']} EXP (+{entry['exp_after'] - entry['exp_before']})"
-            if EXPtoLevel(entry['exp_after']) > EXPtoLevel(entry['exp_before']):
-                exp_s += f"\n{EXPtoLevel(entry['exp_before'])} Level → {EXPtoLevel(entry['exp_after'])} Level"
+            level_before, level_after = int(EXPtoLevel(entry['exp_before'])), int(EXPtoLevel(entry['exp_after']))
+            if level_after > level_before:
+                exp_s += f"\n{level_before} Level → {level_after} Level"
             embed.add_field(
                 name="경험치 & 레벨ㅣEXP & Level",
                 value=exp_s,
@@ -272,7 +275,6 @@ async def notice_embed(entry: dict):
                 value=q['name'],
                 inline=True
             )
-            played_level = db.find_level(entry['quest_id'])
             embed.add_field(
                 name="플레이한 레벨ㅣPlayed level",
                 value=msgformat.level_str(played_level),
@@ -288,12 +290,13 @@ async def notice_embed(entry: dict):
             )
             embed.add_field(
                 name="플레이어 이름ㅣPlayer name",
-                value=db.find_user(entry['user_id'])['name'],
+                value=db.find_user({'id': entry['user_id']})['username'],
                 inline=True
             )
             exp_s = f"{entry['exp_before']} EXP → {entry['exp_after']} EXP (+{entry['exp_after'] - entry['exp_before']})"
-            if EXPtoLevel(entry['exp_after']) > EXPtoLevel(entry['exp_before']):
-                exp_s += f"\n{EXPtoLevel(entry['exp_before'])} Level → {EXPtoLevel(entry['exp_after'])} Level"
+            level_before, level_after = int(EXPtoLevel(entry['exp_before'])), int(EXPtoLevel(entry['exp_after']))
+            if level_after > level_before:
+                exp_s += f"\n{level_before} Level → {level_after} Level"
             embed.add_field(
                 name="경험치 & 레벨ㅣEXP & Level",
                 value=exp_s,
@@ -331,9 +334,9 @@ async def notice_embed(entry: dict):
                     inline=True
                 )
 
-        elif entry['type'] == 'tear up':
-            t_after = tier_list[int(entry['level'].split('-')[0])]
-            t_before = tier_list[int(entry['level'].split('-')[0]) + 1]
+        elif entry['type'] == 'tier up':
+            t_after = tier_list[entry['tier']]
+            t_before = tier_list[entry['tier'] + 1]
             embed = discord.Embed(
                 title='티어 승급ㅣTier Elevation',
                 description=f'Submitted on {entry['submitted_at']}',
@@ -341,18 +344,19 @@ async def notice_embed(entry: dict):
             )
             embed.add_field(
                 name="플레이어 이름ㅣPlayer name",
-                value=db.find_user(entry['user_id'])['name'],
+                value=db.find_user({'id': entry['user_id']})['username'],
                 inline=True
             )
             embed.add_field(
                 name="티어ㅣTier",
-                value=f"{t_before} → **{t_after}**",
+                value=f"{t_before['name']} → **{t_after['name']}**",
                 inline=True
             )
 
         else: embed = None
     except Exception as e:
-        debug.log("Failed to generate notice_embed", embed, e)
+        debug.log("Failed to generate notice_embed", entry, e)
+        embed = None  # 만들다 만 알림은 보내지 않는다
     else:
         debug.log("Successfully generated notice_embed", embed)
 
