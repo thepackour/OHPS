@@ -34,6 +34,9 @@ small { color: var(--dim); font-size: 14px; font-weight: 400 }
 main { display: grid; grid-template-columns: minmax(0, 1fr); gap: 72px; padding-block: 56px 96px }
 main > section { display: grid; gap: 22px }
 footer { display: flex; justify-content: space-between; gap: 24px; padding-block: 28px 44px; color: var(--dim); font-size: 14px }
+footer a { display: grid; flex: none; place-items: center; align-self: flex-start; width: 44px; height: 44px; margin: -6px -8px }
+footer a:hover { color: #7289da }
+footer svg { width: 28px; fill: currentColor }
 
 .button { display: inline-grid; justify-self: start; gap: 1px; padding: 11px 24px; border-radius: 18px; background: #fff; color: #000; line-height: 1.35; text-decoration: none; box-shadow: 0 0 26px -6px #fff; transition: transform .15s, box-shadow .15s }
 .button:hover { transform: translateY(-2px); box-shadow: 0 0 36px -2px #fff }
