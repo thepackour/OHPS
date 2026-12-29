@@ -43,7 +43,23 @@ class AdminTest(test_register.ApiTest):
             patch.start()
             self.addCleanup(patch.stop)
         for table in ('level_clears', 'quest_clears', 'collab_quest_progress', 'challenge_submission', 'admin_log'): self.query(f'DELETE FROM {table}')
+        from main.api import catalog, data
+        self.event_path = os.path.join(os.path.dirname(self.db_path), 'event_quest_info.json')
+        self.maintenance = True
+        for patch in (mock.patch.object(data, 'EVENT_QUEST_INFO_PATH', self.event_path),
+                      mock.patch.object(catalog, 'read_maintenance', lambda: self.maintenance),
+                      mock.patch.object(catalog, 'write_maintenance', lambda on: setattr(self, 'maintenance', on))):
+            patch.start()
+            self.addCleanup(patch.stop)
+        # 퀘스트를 고치는 테스트가 다른 테스트에 영향을 주지 않게 되돌린다
+        with open(self.db_path, 'rb') as f: saved_db = f.read()
+        with open(self.event_path, 'rb') as f: saved_event = f.read()
+        self.addCleanup(self.restore, saved_db, saved_event)
         self.query("INSERT INTO users (id, username, exp) VALUES ('5', 'Player', 100), ('6', 'other', 0)")
+
+    def restore(self, db, event):
+        with open(self.db_path, 'wb') as f: f.write(db)
+        with open(self.event_path, 'wb') as f: f.write(event)
 
     def post(self, path, **form): return self.request('POST', f'/api/admin/users/5{path}', form)[1].split('result=')[-1]
     def exp(self): return self.query("SELECT exp FROM users WHERE id = '5'")[0][0]
@@ -223,6 +239,83 @@ class AdminTest(test_register.ApiTest):
         def search(q): return [user['id'] for user in json.loads(self.request('GET', f'/api/admin?q={q}')[1])['users']]
         self.assertEqual(search(''), ['5', '6'])
         self.assertEqual((search('PLAY'), search('6'), search('%25')), (['5'], ['6'], []))
+
+
+    QUEST = {'name': '새 퀘스트', 'stars': 2, 'req': 1, 'exp': 40}
+    LEVEL = {'artist': 'A', 'song': 'S', 'creator': 'C', 'level_exp': 5, 'url': ''}
+    EVENT = {'name': 'DU;ETude', 'stars': 5, 'exp': '???', 'period': '2027.01.01 ~ 2027.01.31',
+             'req_kor': 'ㄱ', 'req_eng': 'a', 'desc_kor': 'ㄴ', 'desc_eng': 'b'}
+
+    def quests(self, path='', **form): return self.request('POST', f'/api/admin/quests{path}', form)[1]
+    def event(self):
+        with open(self.event_path, encoding='utf-8') as f: return json.load(f)
+
+    def test_quests(self):
+        self.login()
+        address = self.quests(**self.QUEST, **self.LEVEL)
+        quest_id = int(address.split('/')[-1].split('?')[0])
+        self.assertEqual(address, f'/admin/quests/{quest_id}?result=added')
+        self.assertIn('same-name', self.quests(**self.QUEST, **self.LEVEL))
+        for wrong in ({'name': ''}, {'stars': 6}, {'req': 0}, {'exp': 'x'}, {'song': ' '}, {'level_exp': ''}, {'url': 'javascript:1'}):
+            self.assertEqual(self.quests(**{**self.QUEST, **self.LEVEL, **wrong}), '/admin/quests?result=wrong', wrong)
+        self.assertIn('edited', self.quests(f'/{quest_id}', **{**self.QUEST, 'exp': 70}))
+        self.assertIn('same-name', self.quests(f'/{quest_id}', **{**self.QUEST, 'name': "It's beginning!"}))
+        self.assertIn('added', self.quests(f'/{quest_id}/levels', **self.LEVEL))
+        first, second = [row[0] for row in self.query(f'SELECT id FROM levels WHERE quest_id = {quest_id}')]
+        self.assertIn('wrong', self.quests(f'/1/levels/{first}', **self.LEVEL))
+        self.assertIn('deleted', self.quests(f'/{quest_id}/levels/{second}/delete'))
+        self.assertIn('last-level', self.quests(f'/{quest_id}/levels/{first}/delete'))
+
+        # 경험치를 고쳐도 클리어를 지우면 받은 만큼만 되돌린다
+        self.assertEqual(self.clear(first), ['added-all'])
+        self.assertEqual(self.exp(), 175)
+        self.quests(f'/{quest_id}/levels/{first}', **{**self.LEVEL, 'level_exp': 500})
+        self.quests(f'/{quest_id}', **{**self.QUEST, 'exp': 900})
+        self.assertIn('has-clears', self.quests(f'/{quest_id}/delete'))
+        self.assertEqual(self.post(f"/level-clears/{self.ids('level_clears')[0]}/delete"), 'deleted-all')
+        self.assertEqual(self.exp(), 100)
+        self.assertEqual(self.quests(f'/{quest_id}/delete'), '/admin/quests?result=deleted')
+        self.assertEqual(self.query(f'SELECT * FROM levels WHERE quest_id = {quest_id}'), [])
+
+    def test_collab_quest(self):
+        self.login()
+        self.assertIn('edited', self.quests('/7', name='Assemble! (Easy)', stars=2, exp=310))
+        self.assertEqual(self.query('SELECT type, req, exp FROM quests WHERE id = 7'), [(1, 0, 310)])
+        self.assertIn('wrong', self.quests('/7/delete'))
+        self.assertIn('wrong', self.quests('/7/levels/26/delete'))  # 파트가 다른 레벨로 밀린다
+
+    def test_event(self):
+        self.login()
+        self.assertEqual(self.request('POST', '/api/admin/event', {'open': 1})[1], '/admin/quests?result=opened')
+        self.assertTrue(self.event()['open'])
+        self.assertIn('wrong', self.quests('/19', **{**self.EVENT, 'period': '언젠가'}))
+        self.assertIn('edited', self.quests('/19', **{**self.EVENT, 'name': '새 이벤트'}))
+        self.assertIn('added', self.quests('/19/levels', **self.LEVEL))
+        info = self.event()
+        self.assertEqual((info['open'], info['quest']['name'], info['quest']['period'], info['quest']['quest_id']),
+                         (True, '새 이벤트', '2027.01.01 ~ 2027.01.31', 19))
+        self.assertEqual([level['song'] for level in info['levels'].values()], ['Etude WoO (Etude without opus)', 'S'])
+        self.assertEqual(self.query('SELECT name, exp FROM quests WHERE id = 19'), [('새 이벤트', '???')])
+        self.assertEqual(json.loads(self.request('GET', '/api/event')[1])['name'], '새 이벤트')
+
+        # 이벤트 클리어는 줄 경험치를 직접 정한다
+        self.assertEqual(self.clear(73), ['wrong'])
+        self.assertEqual(self.post('/level-clears', level_id=73, exp='', **TIME), 'wrong')
+        self.assertEqual(self.post('/level-clears', level_id=1, exp=5, **TIME), 'wrong')
+        self.assertEqual(self.post('/level-clears', level_id=73, exp=250, **TIME), 'added')
+        self.assertEqual((self.exp(), self.queue[-1]['exp_after']), (350, 350))
+        self.assertEqual(self.post(f"/level-clears/{self.ids('level_clears')[0]}/delete"), 'deleted')
+        self.assertEqual(self.exp(), 100)
+        self.request('POST', '/api/admin/event', {'open': 0})
+        self.assertEqual(self.request('GET', '/api/event')[1], 'null')
+
+    def test_maintenance(self):
+        self.login()
+        self.request('POST', '/api/admin/maintenance', {'on': 0})
+        self.assertIs(self.maintenance, False)
+        self.request('POST', '/api/admin/maintenance', {})
+        self.assertIs(self.maintenance, False)
+        self.assertEqual(self.query('SELECT user_id, detail FROM admin_log'), [('', '점검 끄기')])
 
 
 if __name__ == '__main__':

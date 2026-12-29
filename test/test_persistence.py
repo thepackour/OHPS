@@ -48,6 +48,16 @@ class PersistenceTest(unittest.TestCase):
         level = info['levels']['1']
         self.assertEqual(self.query(f"SELECT song FROM levels WHERE id = {level['level_id'][0]}"), [(level['song'],)])
 
+    def test_clear_exp_is_added_to_old_db(self):
+        self.start_bot_db()
+        con = sqlite3.connect(os.path.join(self.dir, 'ohps.db'))
+        con.executescript("INSERT INTO level_clears (user_id, level_id) VALUES ('1', 1);"
+                          'ALTER TABLE level_clears DROP COLUMN exp; ALTER TABLE quest_clears DROP COLUMN exp')
+        con.close()
+        self.start_bot_db()
+        self.assertEqual(self.query('SELECT user_id, level_id, exp FROM level_clears'), [('1', 1, None)])
+        self.assertEqual(self.query('SELECT exp FROM quest_clears'), [])
+
     def test_admin_shares_data_with_bot(self):
         self.start_bot_db()
         self.run_python('-c', "import main.db as db; db.add_user({'id': 1, 'username': 'a'})")

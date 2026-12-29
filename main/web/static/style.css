@@ -252,13 +252,14 @@ form.card .button { justify-self: start }
 .records.log li > span { text-align: left; white-space: pre-line }
 .records.clears li { grid-template-columns: minmax(0, 1fr) auto 90px 74px }
 .remove { display: contents }
-.remove summary, .remove button { display: grid; place-items: center; min-height: 44px; padding: 0 16px; border: 2px solid #ffffff59; border-radius: 14px; background: #000; color: var(--ink); font: inherit; cursor: pointer; list-style: none }
+.remove summary, .remove button:not(.button) { display: grid; place-items: center; min-height: 44px; padding: 0 16px; border: 2px solid #ffffff59; border-radius: 14px; background: #000; color: var(--ink); font: inherit; cursor: pointer; list-style: none }
 .remove summary::-webkit-details-marker { display: none }
 .remove summary:hover { border-color: #fff }
-.remove form { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 10px 18px }
+.remove form:not(.fields) { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 10px 18px }
 .remove::details-content { grid-column: 1 / -1 }
-.remove button { border-color: #ea9999; color: #ea9999 }
-.remove button:hover { background: #ea9999; color: #000 }
+.remove .fields { padding-block: 10px 22px }
+.remove button:not(.button) { border-color: #ea9999; color: #ea9999 }
+.remove button:not(.button):hover { background: #ea9999; color: #000 }
 
 @media (max-width: 1000px) {
   .site > div { flex-wrap: wrap; column-gap: 16px; padding-top: 6px }

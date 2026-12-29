@@ -1,0 +1,46 @@
+{% extends 'base.html' %}
+{% from 'admin/parts.html' import remove, level_fields, quest_fields %}
+{% from 'admin/results.html' import show %}
+{% block title %}{{ quest.name }}ㅣOHPS{% endblock %}
+{% macro area(name, label) %}<label>{{ label }}<textarea name="{{ name }}" maxlength="500" rows="3" required>{{ event[name] }}</textarea></label>{% endmacro %}
+{% macro text(name, label) %}<label>{{ label }}<input type="text" name="{{ name }}" value="{{ event[name] }}" maxlength="{{ 100 if name == 'period' else 255 }}" autocomplete="off" required></label>{% endmacro %}
+{% block main %}
+<div class="title"><p><a href="/admin/quests">퀘스트와 이벤트</a></p><h1>{{ quest.name }}</h1></div>
+{{ show(result) }}
+<form class="card c-purple fields" method="post" action="/api/admin/quests/{{ quest.id }}">
+  <h2>퀘스트 수정</h2>
+  {% if event %}
+  {{ quest_fields(quest, none, 'text') }}
+  {{ text('period', '기간 (2027.01.01 ~ 2027.01.31)') }}
+  {{ text('req_kor', '조건 (한국어)') }}
+  {{ text('req_eng', '조건 (영어)') }}
+  {{ area('desc_kor', '설명 (한국어)') }}
+  {{ area('desc_eng', '설명 (영어)') }}
+  {% else %}{{ quest_fields(quest, requirements if quest.type == 0 else none) }}{% endif %}
+  <button class="button"><b>수정</b></button>
+</form>
+<section>
+  <h2>레벨</h2>
+  <p class="label">경험치를 고쳐도 이미 클리어한 유저의 경험치는 바뀌지 않습니다.</p>
+  <ul class="records clears">
+    {% for level in levels %}
+    <li><span><b>{{ level.title }}</b><small>{{ [level.creator, '클리어 %d개' % level.clears if level.clears]|select|join(' · ') }}</small></span><small></small><span>{{ level.exp }} EXP</span>
+      <details class="remove"><summary aria-label="{{ level.title }} 수정">수정</summary>
+        <form class="fields" method="post" action="/api/admin/quests/{{ quest.id }}/levels/{{ level.id }}">{{ level_fields(level) }}<button class="button"><b>수정</b></button></form>
+        {% if not level.clears and not has_parts and levels|length > 1 %}<form method="post" action="/api/admin/quests/{{ quest.id }}/levels/{{ level.id }}/delete"><button>레벨 삭제</button></form>{% endif %}
+      </details></li>
+    {% endfor %}
+  </ul>
+</section>
+<form class="card c-green fields" method="post" action="/api/admin/quests/{{ quest.id }}/levels">
+  <h2>레벨 추가</h2>
+  {{ level_fields() }}
+  <button class="button"><b>추가</b></button>
+</form>
+{% if quest.type == 0 and not levels|sum(attribute='clears') %}
+<section>
+  <h2>퀘스트 삭제</h2>
+  <ul class="records clears"><li><span>클리어 기록이 없는 퀘스트만 삭제할 수 있습니다.</span><small></small><span></span>{{ remove('/api/admin/quests/%s/delete' % quest.id, quest.name, '레벨 %d개도 함께 삭제합니다. 되돌릴 수 없습니다.' % levels|length) }}</li></ul>
+</section>
+{% endif %}
+{% endblock %}

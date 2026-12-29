@@ -148,6 +148,14 @@ def _add_level_urls(cur):
     print("init_db: added level urls")
 
 
+def _add_clear_exp(cur):
+    """클리어할 때 받은 경험치. 나중에 레벨의 경험치를 고쳐도, 클리어를 지울 때 받은 만큼만 되돌린다"""
+    for table in ('level_clears', 'quest_clears'):
+        cur.execute(f'PRAGMA table_info({table})')
+        if 'exp' not in [column[1] for column in cur.fetchall()]:
+            cur.execute(f'ALTER TABLE {table} ADD COLUMN exp INT')
+
+
 def init_db():
     """테이블이 없으면 만들고, 퀘스트가 하나도 없을 때만 기본 데이터를 넣는다. 기존 기록은 지우지 않는다."""
     con = sql.connect(DB_PATH)
@@ -158,6 +166,7 @@ def init_db():
             for query in query_list:
                 cur.execute(query)
             _add_level_urls(cur)
+            _add_clear_exp(cur)
             cur.execute('SELECT EXISTS (SELECT 1 FROM quests)')
             if not cur.fetchone()[0]:
                 _add_quests_data(cur)

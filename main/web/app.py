@@ -70,6 +70,7 @@ def admin_page(path, template, get_context):
         try: context = get_context(request, cookie)
         except urllib.error.HTTPError as e:
             with e: status = e.code
+            if status == 422: status = 404  # 숫자가 아닌 퀘스트 ID
             if status not in (401, 403, 404): raise
         return templates.TemplateResponse(request, template if status == 200 else 'admin/denied.html', {
             'lang': 'ko', 't': lambda ko, en: ko, 'path': '/admin', 'base': '', 'links': LINKS, 'korean_only': True,
@@ -83,6 +84,9 @@ def admin_page(path, template, get_context):
 admin_page('/admin', 'admin/home.html', lambda request, cookie:
            data.get_admin_home(request.query_params.get('q', ''), cookie))
 admin_page('/admin/collab', 'admin/collab.html', lambda request, cookie: data.get_admin_collab(cookie))
+admin_page('/admin/quests', 'admin/quests.html', lambda request, cookie: data.get_admin_quests(cookie))
+admin_page('/admin/quests/{quest_id}', 'admin/quest.html', lambda request, cookie:
+           data.get_admin_quest(request.path_params['quest_id'], cookie))
 admin_page('/admin/users/{user_id}', 'admin/user.html', lambda request, cookie:
            data.get_admin_user(request.path_params['user_id'], cookie))
 

@@ -9,7 +9,7 @@ from contextlib import closing, contextmanager
 from pathlib import Path
 
 from main.api import data
-from main.config import read_task_queue, write_task_queue
+from main.config import read_json, read_task_queue, write_task_queue
 
 TIME_FORMAT = '%Y-%m-%d %H:%M:%S'
 LABELS = {'main_hand': '사용하는 손', 'number_of_keys': '사용하는 키', 'multi_input_direction': '계단 방향',
@@ -43,6 +43,11 @@ def _one(con, sql, *params):
 def _reward(row):
     # 이벤트 퀘스트의 보상은 숫자가 아니라 '???'이다
     return row['exp'] if row and isinstance(row['exp'], int) else 0
+
+
+def _received(clear, row):
+    """클리어로 받은 경험치. 저장된 값이 없는 예전 기록은 지금 보상으로 본다"""
+    return _reward(row) if clear['exp'] is None else clear['exp']
 
 
 def _title(level):
@@ -93,18 +98,26 @@ def get_user(user_id):
         SELECT id, level, created_at FROM challenge_submission WHERE user_id = ? ORDER BY created_at DESC, id DESC
     ''', (user_id,))]
     level_clears = data._query('''
-        SELECT level_clears.id, level_clears.created_at, level_id, levels.artist, levels.song, levels.exp,
+        SELECT level_clears.id, level_clears.created_at, level_id, levels.artist, levels.song, COALESCE(level_clears.exp, levels.exp) AS exp,
                quests.name AS quest, (SELECT group_concat(part, ', ') FROM collab_quest_progress WHERE level_clear_id = level_clears.id) AS parts
         FROM level_clears LEFT JOIN levels ON levels.id = level_id LEFT JOIN quests ON quests.id = levels.quest_id
         WHERE user_id = ? ORDER BY level_clears.created_at DESC, level_clears.id DESC
     ''', (user_id,))
     quest_clears = data._query('''
-        SELECT quest_clears.id, quest_clears.created_at, quest_id, quests.name AS quest, quests.exp
+        SELECT quest_clears.id, quest_clears.created_at, quest_id, quests.name AS quest, COALESCE(quest_clears.exp, quests.exp) AS exp
         FROM quest_clears LEFT JOIN quests ON quests.id = quest_id
         WHERE user_id = ? ORDER BY quest_clears.created_at DESC, quest_clears.id DESC
     ''', (user_id,))
     return {'user': users[0], 'level_clears': level_clears, 'quest_clears': quest_clears, 'quests': data.get_quests(),
-            'challenge_clears': challenge_clears, 'challenges': challenges, 'collab': data.get_collab_quests()}
+            'challenge_clears': challenge_clears, 'challenges': challenges, 'collab': data.get_collab_quests(), 'event': get_event_levels()}
+
+
+def get_event_levels():
+    """이벤트를 닫은 뒤에도 제출한 클리어를 넣을 수 있게, 열려 있지 않아도 보여준다"""
+    event = read_json(data.EVENT_QUEST_INFO_PATH, None)
+    if not event: return None
+    return {'name': event['quest']['name'],
+            'levels': data._query('SELECT * FROM levels WHERE quest_id = ? ORDER BY id', (event['quest']['quest_id'],))}
 
 
 def get_collab():
@@ -145,19 +158,21 @@ def edit_user(admin, user_id, exp, exp_before, details):
 
 
 def _insert_quest_clear(con, tasks, admin, user_id, quest, created_at):
-    con.execute('INSERT INTO quest_clears (user_id, quest_id, created_at) VALUES (?, ?, ?)',
-                (user_id, quest['id'], created_at))
-    before, after = _add_exp(con, user_id, _reward(quest))
+    exp = _reward(quest)
+    con.execute('INSERT INTO quest_clears (user_id, quest_id, created_at, exp) VALUES (?, ?, ?, ?)',
+                (user_id, quest['id'], created_at, exp))
+    before, after = _add_exp(con, user_id, exp)
     tasks.append({'type': 'quest clear', 'submitted_at': created_at, 'user_id': user_id, 'quest_id': quest['id'],
                   'exp_before': before, 'exp_after': after})
     _log(con, admin, user_id, f"올클리어 추가: {quest['name']} (경험치 {before} → {after})")
 
 
-def _insert_level_clear(con, tasks, admin, user_id, quest, level, created_at):
+def _insert_level_clear(con, tasks, admin, user_id, quest, level, created_at, exp=None):
     """레벨 클리어를 넣는다. 퀘스트의 레벨을 모두 깼으면 올클리어도 넣는다"""
-    con.execute('INSERT INTO level_clears (user_id, level_id, created_at) VALUES (?, ?, ?)',
-                (user_id, level['id'], created_at))
-    before, after = _add_exp(con, user_id, _reward(level))
+    if exp is None: exp = _reward(level)
+    con.execute('INSERT INTO level_clears (user_id, level_id, created_at, exp) VALUES (?, ?, ?, ?)',
+                (user_id, level['id'], created_at, exp))
+    before, after = _add_exp(con, user_id, exp)
     tasks.append({'type': 'level clear', 'submitted_at': created_at, 'user_id': user_id, 'level_id': level['id'],
                   'exp_before': before, 'exp_after': after})
     _log(con, admin, user_id, f"레벨 클리어 추가: {quest['name']}ㅣ{_title(level)} (경험치 {before} → {after})")
@@ -169,14 +184,15 @@ def _insert_level_clear(con, tasks, admin, user_id, quest, level, created_at):
     return 'added'
 
 
-def add_level_clear(admin, user_id, level_id, created_at):
+def add_level_clear(admin, user_id, level_id, created_at, exp=None):
+    """이벤트 퀘스트는 정확도와 제출 순서에 따라 보상이 달라서 exp를 직접 정한다. 나머지는 정해진 보상을 준다"""
     with _transaction() as (con, tasks):
         level = _one(con, 'SELECT * FROM levels WHERE id = ?', level_id)
         quest = level and _one(con, 'SELECT * FROM quests WHERE id = ?', level['quest_id'])
-        if not quest or quest['type'] == data.EVENT or not _one(con, 'SELECT id FROM users WHERE id = ?', user_id):
+        if not quest or (quest['type'] == data.EVENT) != (exp is not None) or not _one(con, 'SELECT id FROM users WHERE id = ?', user_id):
             return 'wrong'
         if _one(con, 'SELECT id FROM level_clears WHERE user_id = ? AND level_id = ?', user_id, level_id): return 'already'
-        return _insert_level_clear(con, tasks, admin, user_id, quest, level, created_at)
+        return _insert_level_clear(con, tasks, admin, user_id, quest, level, created_at, exp)
 
 
 def add_quest_clear(admin, user_id, quest_id, created_at):
@@ -192,7 +208,7 @@ def add_quest_clear(admin, user_id, quest_id, created_at):
 def _remove_quest_clear(con, admin, user_id, clear):
     quest = _one(con, 'SELECT * FROM quests WHERE id = ?', clear['quest_id'])
     con.execute('DELETE FROM quest_clears WHERE id = ?', (clear['id'],))
-    before, after = _add_exp(con, user_id, -_reward(quest))
+    before, after = _add_exp(con, user_id, -_received(clear, quest))
     _log(con, admin, user_id, f"올클리어 삭제: {quest['name'] if quest else '없는 퀘스트'} (경험치 {before} → {after})")
 
 
@@ -208,7 +224,7 @@ def delete_level_clear(admin, user_id, clear_id):
         was_all_cleared = all_cleared()
         con.execute('DELETE FROM collab_quest_progress WHERE level_clear_id = ?', (clear_id,))
         con.execute('DELETE FROM level_clears WHERE id = ?', (clear_id,))
-        before, after = _add_exp(con, user_id, -_reward(level))
+        before, after = _add_exp(con, user_id, -_received(clear, level))
         name = f"{quest['name'] if quest else '없는 퀘스트'}ㅣ{_title(level)}" if level else '없는 레벨'
         _log(con, admin, user_id, f'레벨 클리어 삭제: {name} (경험치 {before} → {after})')
 
