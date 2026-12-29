@@ -288,12 +288,9 @@ async def complete_task_queue():
     while task_queue:
         task = task_queue.pop(0)
         try:
-            user_id = task['user_id']
             embed = await msgformat.notice_embed(task)
-            m = server.get_member(user_id)
             if embed is not None:
-                await channel.send(m)
-                await channel.send(embed=embed)
+                await channel.send(f"<@{task['user_id']}>", embed=embed)
                 debug.log("Successfully complete a task", task)
             else:
                 debug.log("Failed to complete a task (embed is None)", task)
