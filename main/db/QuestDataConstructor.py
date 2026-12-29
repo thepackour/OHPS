@@ -8,28 +8,7 @@ import main.debug as debug
 import main.msgformat as msgformat
 
 
-number_of_collab_parts = {
-    '7' : (
-        None,
-        {'A': 8, 'B': 14},
-        None,
-        {'A': 9, 'B': 5},
-        None
-    ),
-
-    '15' : (
-        None,
-        None,
-        None,
-        None,
-        None
-    )
-
-}
-
-
-def _part_parse(part: str):
-    return tuple(part.split('-'))
+COLLAB_PARTS_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'json', 'collab_parts.json')
 
 
 @with_connection
@@ -124,33 +103,23 @@ def collab_quest_data_constructor(cursor, quest: dict):
     level_rows = cursor.fetchall()
     level_list = [dict(row) for row in level_rows]
 
+    cursor.execute('''
+        SELECT progress.part FROM collab_quest_progress AS progress
+        JOIN level_clears ON level_clears.id = progress.level_clear_id
+        JOIN levels ON levels.id = level_clears.level_id
+        WHERE levels.quest_id = :id
+        ''', quest)
+    done = {row['part'] for row in cursor.fetchall()}
+    with open(COLLAB_PARTS_PATH, encoding='utf-8') as f:
+        parts = json.load(f).get(str(quest['id']), {})  # 웹사이트와 같은 파트 목록
+
     level_s = ""
     for i, level in enumerate(level_list, start=1):
         level_s += f"**Level #{i}** \n"
         level_s += f"{level['artist']} - {level['song']} (by {level['creator']}) ({level['exp']} EXP) \n"
-
-        cursor.execute('''SELECT * FROM level_clears WHERE level_id = :id''', level)
-        level_clears_rows = cursor.fetchall()
-        level_clears_dict_list = [dict(row) for row in level_clears_rows]
-        tmp = []
-        for level_clear_dict in level_clears_dict_list:
-            cursor.execute('''SELECT * FROM collab_quest_progress WHERE level_clear_id = ? ''', (int(level_clear_dict['id']),))
-            tmp = cursor.fetchall()
-        collab_quest_progress_list = [dict(row) for row in tmp]
-        collab_quest_progress_list.sort(key=lambda x: x['part']) # level_id 오름차순, part 오름차순
-
-        A_l = ['□' for i in range(number_of_collab_parts[quest['id']][i]['A'])]
-        B_l = ['□' for i in range(number_of_collab_parts[quest['id']][i]['B'])]
-        for progress in collab_quest_progress_list:
-            level, AorB, part = _part_parse(progress['part'])
-            if AorB == 'A': A_l[int(AorB)] = '■'
-            elif AorB == 'B': B_l[int(AorB)] = '■'
-        A_s = " ".join(A_l)
-        B_s = " ".join(B_l)
-
-        level_s += "A Typeㅣ" + A_s
-        level_s += "B Typeㅣ" + B_s
-        level_s += "\n"
+        for name, info in parts.get(str(i), {}).items():
+            squares = ('■' if f'{i}-{name}-{n}' in done else '□' for n in range(1, len(info['tiles']) + 1))
+            level_s += f"{name} Typeㅣ{' '.join(squares)}\n"
 
     return {
         'name': quest['name'],

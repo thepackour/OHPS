@@ -606,7 +606,7 @@ def collab():
         elif cmd == '1':
             print("---------- /collab/add_progress ---------- \n")
             level_clear_id = input("level_clear_id: ")
-            part = input("part (ex. 1st level A type 2nd part = 1-A-2): ")
+            part = input("part (ex. 1st level A type 2nd part = 1-A-2): ").upper()
             video = input("video: ")
             created_at = input(f"created_at (ex. {datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S')}): ")
 
@@ -622,13 +622,16 @@ def collab():
                     }
                     con = create_connection()
                     cur = con.cursor()
-                    cur.execute('''
-                        INSERT INTO levels 
-                        (level_clear_id, part, video, created_at)
-                        VALUES (:level_clear_id, :part, :video, :created_at)
-                        ''', entry)
-                    con.commit()
-                    print("Added new progress")
+                    cur.execute('''SELECT EXISTS (SELECT 1 FROM level_clears WHERE id = ?)''', (level_clear_id,))
+                    if cur.fetchone()[0]:
+                        cur.execute('''
+                            INSERT INTO collab_quest_progress 
+                            (level_clear_id, part, video, created_at)
+                            VALUES (:level_clear_id, :part, :video, :created_at)
+                            ''', entry)
+                        con.commit()
+                        print("Added new progress")
+                    else: print("No such level_clear")
                 except ValueError: print("Invalid date format")
             else: print("Invalid input (part)")
 
@@ -653,14 +656,15 @@ def collab():
                             print("Updated progress")
                         else: print("Invalid input (only digit)")
                     elif target == 'part':
-                        change = input("Change into: ")
+                        change = input("Change into: ").upper()
                         part_list = change.split("-")
                         if len(part_list) == 3 and (part_list[0].isdigit() and part_list[1].isalpha() and part_list[2].isdigit()):
                             cur.execute(f'''
-                                UPDATE quests SET {target} = ? WHERE id = ?
+                                UPDATE collab_quest_progress SET {target} = ? WHERE id = ?
                                 ''', (change, int(progress_id)))
                             con.commit()
                             print("Updated progress")
+                        else: print("Invalid input (part)")
                     elif target == 'video':
                         change = input("Change into: ")
                         cur.execute(f'''
