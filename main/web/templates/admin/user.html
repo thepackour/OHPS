@@ -77,6 +77,18 @@
     <label>제출 시각<input type="datetime-local" name="created_at" value="{{ now }}" required></label>
     <button class="button"><b>추가</b></button>
   </form>
+  {% if event %}
+  <form class="card c-grey fields" method="post" action="/api/admin/users/{{ user.id }}/level-clears">
+    <h2>이벤트 클리어 추가</h2>
+    <label>{{ event.name }}<select name="level_id" required>
+      <option value="">레벨 고르기</option>
+      {% for level in event.levels if level.id not in level_clears|map(attribute='level_id') %}<option value="{{ level.id }}">{{ level.song }}</option>{% endfor %}
+    </select></label>
+    <label>줄 경험치<input type="number" name="exp" min="0" max="30000" required></label>
+    <label>제출 시각<input type="datetime-local" name="created_at" value="{{ now }}" required></label>
+    <button class="button"><b>추가</b></button>
+  </form>
+  {% endif %}
 </section>
 
 <section>

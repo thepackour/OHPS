@@ -1,8 +1,8 @@
 {% extends 'base.html' %}
-{% from 'admin/parts.html' import tier %}
+{% from 'admin/parts.html' import tier, remove %}
 {% block title %}관리자ㅣOHPS{% endblock %}
 {% block main %}
-<div class="title"><h1>관리자</h1><p><a href="/admin/collab">합작 진행도</a></p></div>
+<div class="title"><h1>관리자</h1><p><a href="/admin/quests">퀘스트와 이벤트</a> · <a href="/admin/collab">합작 진행도</a></p></div>
 <section>
   <div class="heading">
     <h2>유저</h2>
@@ -17,11 +17,18 @@
   {% else %}<p class="empty">유저가 없습니다.</p>{% endif %}
 </section>
 <section>
+  <h2>점검</h2>
+  <ul class="records clears">
+    <li><span><b>{{ '켜져 있음' if maintenance else '꺼져 있음' }}</b><small>켜면 봇 프로필 이미지가 &lt;/&gt;로 바뀌고 상태 메시지에 under development가 나옵니다.</small></span><small></small><span></span>
+      {{ remove('/api/admin/maintenance', '점검', '1분쯤 뒤에 봇 프로필 이미지가 바뀝니다.', '끄기' if maintenance else '켜기', {'on': 0 if maintenance else 1}) }}</li>
+  </ul>
+</section>
+<section>
   <h2>변경 기록</h2>
   {% if log %}
   <ul class="records log">
     {% for entry in log %}
-    <li><a href="/admin/users/{{ entry.user_id }}"><b>{{ entry.username or entry.user_id }}</b></a><span>{{ entry.detail }}</span><small>{{ entry.admin_name }}<br>{{ entry.created_at }}</small></li>
+    <li>{% if entry.user_id %}<a href="/admin/users/{{ entry.user_id }}"><b>{{ entry.username or entry.user_id }}</b></a>{% else %}<b></b>{% endif %}<span>{{ entry.detail }}</span><small>{{ entry.admin_name }}<br>{{ entry.created_at }}</small></li>
     {% endfor %}
   </ul>
   {% else %}<p class="empty">변경 기록이 없습니다.</p>{% endif %}

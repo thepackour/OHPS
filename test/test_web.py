@@ -165,6 +165,10 @@ class WebTest(unittest.TestCase):
             self.assertIn('https://a', self.get('/admin/collab')[1])
             self.assertNotIn('<option value="7:2-A-1">', self.get('/admin/users/1')[1])
             self.execute('DELETE FROM collab_quest_progress')
+            for path in ('/admin/quests', '/admin/quests/1', '/admin/quests/7', '/admin/quests/19'):
+                with self.subTest(path): self.assertEqual(self.get(path)[0], 200)
+            self.assertIn('2024.01.24', self.get('/admin/quests/19')[1])
+            for path in ('/admin/quests/99', '/admin/quests/x'): self.assertEqual(self.get(path)[0], 404)
             os.environ['ADMIN_ROLE'] = '98'
             self.assertEqual(self.get('/admin/users/1')[0], 403)
 

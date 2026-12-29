@@ -1,4 +1,17 @@
 {% macro tier(n) %}{{ {1: 'α', 2: 'β', 3: 'γ', 4: 'δ'}.get(n, n) }}{% endmacro %}
+{% macro level_fields(level={}) %}
+<label>아티스트<input type="text" name="artist" value="{{ level.artist or '' }}" maxlength="255" autocomplete="off"></label>
+<label>곡<input type="text" name="song" value="{{ level.song or '' }}" maxlength="255" autocomplete="off" required></label>
+<label>제작자<input type="text" name="creator" value="{{ level.creator or '' }}" maxlength="255" autocomplete="off"></label>
+<label>경험치<input type="number" name="level_exp" value="{{ level.exp }}" min="0" max="30000" required></label>
+<label>링크<input type="text" name="url" value="{{ level.url or '' }}" inputmode="url" placeholder="https://" maxlength="255" autocomplete="off"></label>
+{% endmacro %}
+{% macro quest_fields(quest, requirements, exp_type='number') %}
+<label>이름<input type="text" name="name" value="{{ quest.name or '' }}" maxlength="255" autocomplete="off" required></label>
+<label>난이도<select name="stars">{% for n in range(1, 6) %}<option value="{{ n }}"{% if n == quest.stars %} selected{% endif %}>{{ '★' * n }}</option>{% endfor %}</select></label>
+{% if requirements %}<label>조건<select name="req">{% for n, req in requirements.items() %}<option value="{{ n }}"{% if n == quest.req %} selected{% endif %}>{{ req[0] }}</option>{% endfor %}</select></label>{% endif %}
+<label>올클리어 보상<input type="{{ exp_type }}" name="exp" value="{{ quest.exp }}"{% if exp_type == 'number' %} min="0" max="30000"{% else %} maxlength="20"{% endif %} autocomplete="off" required></label>
+{% endmacro %}
 {% macro remove(action, name, note, label='삭제', fields={}) %}
 <details class="remove">
   <summary aria-label="{{ name }} {{ label }}">{{ label }}</summary>

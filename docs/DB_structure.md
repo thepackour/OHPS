@@ -68,6 +68,9 @@
 ### level_id : MEDIUMINT
 - FK _(ref. levels)
 ### created_at : TIMESTAMP
+### exp : INT
+- 클리어할 때 받은 경험치. 예전 기록과 터미널 관리자 도구로 넣은 기록은 비어 있다
+- nullable
 
 
 # quest_clears
@@ -78,6 +81,9 @@
 ### quest_id : SMALLINT
 - FK _(ref. quests)_
 ### created_at : TIMESTAMP
+### exp : INT
+- 클리어할 때 받은 경험치. 예전 기록과 터미널 관리자 도구로 넣은 기록은 비어 있다
+- nullable
 
 
 # collab_quest_progress
@@ -110,6 +116,6 @@
 - 바꾼 관리자의 디스코드 ID
 ### admin_name : VARCHAR(255)
 ### user_id : VARCHAR(255)
-- 바뀐 유저의 디스코드 ID
+- 바뀐 유저의 디스코드 ID. 퀘스트, 이벤트, 점검을 바꾼 기록은 빈 문자열
 ### detail : TEXT
 ### created_at : TIMESTAMP

@@ -1,0 +1,27 @@
+{% extends 'base.html' %}
+{% from 'admin/parts.html' import remove, level_fields, quest_fields %}
+{% from 'admin/results.html' import show %}
+{% block title %}퀘스트와 이벤트ㅣOHPS{% endblock %}
+{% macro row(quest, event=False) %}
+<li><a href="/admin/quests/{{ quest.id }}"><b>{{ quest.name }}</b><small>{{ '★' * quest.stars }} · 레벨 {{ quest.levels }}개</small></a><small>{% if event %}{{ '열려 있음' if open else '닫혀 있음' }}{% endif %}</small><span>{{ quest.exp }} EXP</span>
+  {% if event %}{{ remove('/api/admin/event', quest.name, '퀘스트 화면과 봇에서 %s' % ('사라집니다.' if open else '볼 수 있게 됩니다.'), '닫기' if open else '열기', {'open': 0 if open else 1}) }}{% endif %}</li>
+{% endmacro %}
+{% block main %}
+<div class="title"><p><a href="/admin">관리자 첫 화면</a></p><h1>퀘스트와 이벤트</h1></div>
+{{ show(result) }}
+<section>
+  <h2>이벤트 퀘스트</h2>
+  <ul class="records clears">{% for quest in quests if quest.type == 2 %}{{ row(quest, True) }}{% endfor %}</ul>
+</section>
+<section>
+  <h2>일반 퀘스트</h2>
+  <ul class="records clears">{% for quest in quests if quest.type != 2 %}{{ row(quest) }}{% endfor %}</ul>
+</section>
+<form class="card c-green fields" method="post" action="/api/admin/quests">
+  <h2>퀘스트 추가</h2>
+  {{ quest_fields({}, requirements) }}
+  <h2>첫 번째 레벨</h2>
+  {{ level_fields() }}
+  <button class="button"><b>추가</b></button>
+</form>
+{% endblock %}

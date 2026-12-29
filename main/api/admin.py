@@ -5,7 +5,7 @@ import urllib.parse
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import RedirectResponse
 
-from main.api import discord, records, session
+from main.api import catalog, discord, records, session
 from main.api.register import MAX_LENGTH, clean_details, read_form
 
 
@@ -41,7 +41,7 @@ def number(text):
 
 @router.get('')
 def home(q: str = '', admin: dict = Depends(require_admin)):
-    return {'users': records.search_users(q.strip()), 'log': records.get_log()}
+    return {'users': records.search_users(q.strip()), 'log': records.get_log(), 'maintenance': catalog.is_maintenance()}
 
 
 @router.get('/users/{user_id}')
@@ -63,8 +63,9 @@ def edit_user(user_id: str, form: dict = Depends(read_form), admin: dict = Depen
 @router.post('/users/{user_id}/level-clears')
 def add_level_clear(user_id: str, form: dict = Depends(read_form), admin: dict = Depends(require_admin)):
     level_id, created_at = number(form.get('level_id')), records.parse_time(form.get('created_at', ''))
-    if level_id is None or not created_at: return back(user_id, 'wrong')
-    return back(user_id, records.add_level_clear(admin, user_id, level_id, created_at))
+    exp = number(form['exp']) if 'exp' in form else None  # 이벤트 퀘스트만 보낸다
+    if level_id is None or not created_at or 'exp' in form and exp is None: return back(user_id, 'wrong')
+    return back(user_id, records.add_level_clear(admin, user_id, level_id, created_at, exp))
 
 
 @router.post('/users/{user_id}/quest-clears')
@@ -142,3 +143,110 @@ def delete_part(progress_id: int, form: dict = Depends(read_form), admin: dict =
 def reset_row(form: dict = Depends(read_form), admin: dict = Depends(require_admin)):
     quest_id = number(form.get('quest_id'))
     return back_to_collab('wrong' if quest_id is None else records.reset_row(admin, quest_id, form.get('row', '')))
+
+
+@router.post('/maintenance')
+def set_maintenance(form: dict = Depends(read_form), admin: dict = Depends(require_admin)):
+    if form.get('on') in ('0', '1'): catalog.set_maintenance(admin, form['on'] == '1')
+    return RedirectResponse('/admin', status_code=303)
+
+
+def back_to_quest(quest_id, result):
+    return RedirectResponse(f"/admin/quests{f'/{quest_id}' if quest_id else ''}?result={result}", status_code=303)
+
+
+def clean_text(form, key, required=True, size=255):
+    """폼의 글자 칸. 비었거나 너무 길면 ValueError"""
+    text = form.get(key, '').replace('\r\n', '\n').strip()
+    if required and not text or len(text) > size: raise ValueError(key)
+    return text
+
+
+def clean_number(form, key, low=0, high=30000):
+    value = number(form.get(key))
+    if value is None or not low <= value <= high: raise ValueError(key)
+    return value
+
+
+def clean_level(form):
+    url = clean_text(form, 'url', required=False)
+    if url and not url.startswith(('https://', 'http://')): raise ValueError('url')
+    return {'artist': clean_text(form, 'artist', required=False), 'song': clean_text(form, 'song'),
+            'creator': clean_text(form, 'creator', required=False), 'exp': clean_number(form, 'level_exp'), 'url': url or None}
+
+
+def clean_quest(form):
+    return {'name': clean_text(form, 'name'), 'stars': clean_number(form, 'stars', 1, 5),
+            'exp': clean_number(form, 'exp'), 'req': clean_number(form, 'req', 1, 3)}
+
+
+@router.get('/quests')
+def quests(admin: dict = Depends(require_admin)):
+    return catalog.get_quests()
+
+
+@router.get('/quests/{quest_id}')
+def quest(quest_id: int, admin: dict = Depends(require_admin)):
+    found = catalog.get_quest(quest_id)
+    if not found: raise HTTPException(404)
+    return found
+
+
+@router.post('/quests')
+def add_quest(form: dict = Depends(read_form), admin: dict = Depends(require_admin)):
+    try: quest, level = clean_quest(form), clean_level(form)
+    except ValueError: return back_to_quest(None, 'wrong')
+    result, quest_id = catalog.add_quest(admin, quest, level)
+    return back_to_quest(quest_id, result)
+
+
+@router.post('/event')
+def set_event_open(form: dict = Depends(read_form), admin: dict = Depends(require_admin)):
+    return back_to_quest(None, catalog.set_event_open(admin, form['open'] == '1') if form.get('open') in ('0', '1') else 'wrong')
+
+
+@router.post('/quests/{quest_id}')
+def edit_quest(quest_id: int, form: dict = Depends(read_form), admin: dict = Depends(require_admin)):
+    found = catalog.get_quest(quest_id)
+    if not found: return back_to_quest(None, 'wrong')
+    try:
+        event = {}
+        if found['event']:
+            # 봇은 임베드 한 칸에 두 언어를 함께 넣으므로 합쳐서 1024자를 넘지 않게 한다
+            event = {key: clean_text(form, key, size=size) for key, size in (
+                ('period', 100), ('req_kor', 255), ('req_eng', 255), ('desc_kor', 500), ('desc_eng', 500))}
+            if '~' not in event['period']: raise ValueError('period')  # 봇이 끝나는 날을 ~ 뒤에서 읽는다
+            exp = clean_text(form, 'exp', size=20)
+            changes = {'name': clean_text(form, 'name'), 'stars': clean_number(form, 'stars', 1, 5),
+                       'exp': exp if number(exp) is None else number(exp)}
+        else:
+            # 합작 퀘스트는 조건이 정해져 있다
+            changes = clean_quest(form if found['quest']['type'] == 0 else {**form, 'req': '1'})
+            if found['quest']['type'] != 0: del changes['req']
+    except ValueError: return back_to_quest(quest_id, 'wrong')
+    return back_to_quest(quest_id, catalog.edit_quest(admin, quest_id, changes, event))
+
+
+@router.post('/quests/{quest_id}/delete')
+def delete_quest(quest_id: int, form: dict = Depends(read_form), admin: dict = Depends(require_admin)):
+    result = catalog.delete_quest(admin, quest_id)
+    return back_to_quest(None if result == 'deleted' else quest_id, result)
+
+
+@router.post('/quests/{quest_id}/levels')
+def add_level(quest_id: int, form: dict = Depends(read_form), admin: dict = Depends(require_admin)):
+    try: level = clean_level(form)
+    except ValueError: return back_to_quest(quest_id, 'wrong')
+    return back_to_quest(quest_id, catalog.add_level(admin, quest_id, level))
+
+
+@router.post('/quests/{quest_id}/levels/{level_id}')
+def edit_level(quest_id: int, level_id: int, form: dict = Depends(read_form), admin: dict = Depends(require_admin)):
+    try: level = clean_level(form)
+    except ValueError: return back_to_quest(quest_id, 'wrong')
+    return back_to_quest(quest_id, catalog.edit_level(admin, quest_id, level_id, level))
+
+
+@router.post('/quests/{quest_id}/levels/{level_id}/delete')
+def delete_level(quest_id: int, level_id: int, form: dict = Depends(read_form), admin: dict = Depends(require_admin)):
+    return back_to_quest(quest_id, catalog.delete_level(admin, quest_id, level_id))

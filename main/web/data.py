@@ -120,6 +120,16 @@ def get_admin_user(user_id, cookie):
     return found
 
 
+def get_admin_quests(cookie):
+    return {**_get('/admin/quests', {'Cookie': cookie or ''}), 'requirements': REQUIREMENTS}
+
+
+def get_admin_quest(quest_id, cookie):
+    found = _get(f"/admin/quests/{urllib.parse.quote(quest_id, safe='')}", {'Cookie': cookie or ''})
+    return {**found, 'levels': [with_link(level) | {'url': level['url'] or ''} for level in found['levels']],
+            'requirements': REQUIREMENTS}
+
+
 def get_admin_collab(cookie):
     quests = _get('/admin/collab', {'Cookie': cookie or ''})
     for quest in quests: quest['levels'] = [with_link(level) for level in quest['levels']]
