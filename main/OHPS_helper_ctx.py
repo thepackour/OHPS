@@ -6,7 +6,8 @@ import numpy
 import datetime
 import os
 
-from main.config import SITE_URL, read_task_queue, require_env, write_task_queue
+from main.config import (SITE_URL, read_maintenance, read_task_queue, require_env, write_heartbeat,
+                         write_task_queue)
 import main.db as db
 import main.msgformat as msgformat
 import main.calc as calc
@@ -54,11 +55,12 @@ def timestamp(): return datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 @bot.event
 async def on_ready():
     print("Hello world")
+    global shown_maintenance
+    shown_maintenance = None  # 새로 연결하면 상태 메시지가 지워지므로 다시 띄운다
+    if not report_status.is_running(): report_status.start()
     try:
         synced = await bot.tree.sync()
         print(f"Synced {len(synced)} command(s)\n")
-        await bot.change_presence(activity=discord.CustomActivity(type=discord.ActivityType.custom,
-                                                                  name='under development'))
         global channel, server
         channel = bot.get_channel(int(os.getenv("TEST_CHANNEL")))
         server = bot.get_guild(int(os.getenv("OHPS_SERVER_ID")))
@@ -258,6 +260,23 @@ async def form(interaction: discord.Interaction):
                                             '- [여기를 클릭하세요!ㅣClick Here!](<https://forms.gle/xKaB8prHGxnjTVFf6>)\n'
                                             '## 티어 승급 영상 제출 폼ㅣTier Elevation Video Submission Form\n'
                                             '- [여기를 클릭하세요!ㅣClick Here!](<https://forms.gle/B1twVnyvKMU24z5c9>)\n')
+
+
+shown_maintenance = None  # 상태 메시지에 반영한 점검 여부
+
+
+@tasks.loop(seconds=30)
+async def report_status():
+    global shown_maintenance
+    try:
+        if not bot.ws.open: return  # 연결이 끊긴 동안에는 기록하지 않아 ohps-status가 알 수 있게 한다
+        write_heartbeat()
+        maintenance = read_maintenance()
+        if maintenance != shown_maintenance:
+            await bot.change_presence(activity=discord.CustomActivity(name='under development') if maintenance else None)
+            shown_maintenance = maintenance
+    except Exception as e:
+        debug.log("Failed to report status", e=e)
 
 
 @tasks.loop(seconds=10)

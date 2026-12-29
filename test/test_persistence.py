@@ -63,6 +63,14 @@ class PersistenceTest(unittest.TestCase):
         self.assertEqual(self.query('SELECT * FROM users'), [])
         self.assertEqual(self.query("SELECT stars, exp FROM quests WHERE name = 'new quest'"), [(1, 10)])
 
+    def test_admin_turns_maintenance_off_and_on(self):
+        read = lambda: self.run_python('-c', 'from main.config import read_maintenance; print(read_maintenance())').strip()
+        self.assertEqual(read(), 'True')
+        self.admin('7', '2', '0', '0')
+        self.assertEqual(read(), 'False')
+        self.admin('7', '1', '0', '0')
+        self.assertEqual(read(), 'True')
+
     def test_old_db_gets_urls_once(self):
         self.start_bot_db()
         con = sqlite3.connect(os.path.join(self.dir, 'ohps.db'))
