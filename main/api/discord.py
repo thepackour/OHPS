@@ -61,6 +61,11 @@ def login(code, verifier):
     return {'id': user['id'], 'username': user['username']}
 
 
+def get_roles(user_id):
+    """유저가 가진 역할 ID들. 서버에 없는 유저면 NotMember"""
+    return _call_member('GET', user_id)['roles']
+
+
 def is_member(user_id):
     try:
         _call_member('GET', user_id)

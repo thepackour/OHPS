@@ -137,6 +137,35 @@ class WebTest(unittest.TestCase):
         self.assertIn('value="&#34;4"', html)
         self.assertEqual(html.count('type="radio"'), 5)
 
+    def test_admin_pages(self):
+        from unittest import mock
+        from main.api import discord, session
+        self.assertEqual(self.get('/admin')[0], 401)
+        self.assertIn('/api/auth/login?lang=admin', self.get('/admin/users/1')[1])
+        self.execute("""
+        INSERT INTO users (id, username, exp) VALUES ('1', '<b>x', 100);
+        INSERT INTO level_clears (id, user_id, level_id) VALUES (1, '1', 1), (2, '1', 9999);
+        INSERT INTO quest_clears (user_id, quest_id) VALUES ('1', 19);
+        """)
+        self.addCleanup(self.execute, 'DELETE FROM users; DELETE FROM level_clears; DELETE FROM quest_clears')
+        with (mock.patch.object(session, 'read', lambda request, name: {'id': '1', 'username': 'admin'}),
+              mock.patch.object(discord, 'get_roles', lambda user_id: ['99']),
+              mock.patch.dict(os.environ, {'ADMIN_ROLE': '99'})):
+            self.assertIn('&lt;b&gt;x', self.get('/admin')[1])
+            self.assertEqual(self.get('/admin/users/2')[0], 404)
+            status, html = self.get('/admin/users/1?result=added')
+            self.assertEqual(status, 200)
+            self.assertIn('클리어를 추가했습니다.', html)
+            self.assertNotIn('<option value="1">', html.split('올클리어 추가')[0])  # 이미 깬 레벨은 고를 수 없다
+            self.assertIn('없는 레벨', html)
+            os.environ['ADMIN_ROLE'] = '98'
+            self.assertEqual(self.get('/admin/users/1')[0], 403)
+
+    def test_level_matches_bot(self):
+        from main.calc import EXPtoLevel
+        exps = [*range(3000), *(self.data.min_exp(n) + d for n in range(1, 61) for d in (0, 1))]
+        self.assertEqual([self.data.level_of(exp) for exp in exps], [int(EXPtoLevel(exp)) for exp in exps])
+
     def test_api_returns_json(self):
         quests = json.loads(self.get('/api/quests', self.api_url)[1])
         self.assertEqual(len(quests), 18)

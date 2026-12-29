@@ -100,3 +100,16 @@
 - 1-1 : 알파 티어 1번째 레벨
 - 3-4 : 감마 티어 4번째 레벨
 ### created_at : TIMESTAMP
+
+
+# admin_log
+웹 관리자 페이지에서 바꾼 내용. 터미널 관리자 도구로 바꾼 것은 남지 않는다.
+### id : INT
+- PK
+### admin_id : VARCHAR(255)
+- 바꾼 관리자의 디스코드 ID
+### admin_name : VARCHAR(255)
+### user_id : VARCHAR(255)
+- 바뀐 유저의 디스코드 ID
+### detail : TEXT
+### created_at : TIMESTAMP

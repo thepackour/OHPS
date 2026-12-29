@@ -75,6 +75,15 @@ CREATE TABLE IF NOT EXISTS challenge_submission (
     user_id VARCHAR(255) NOT NULL,
     level VARCHAR(255) NOT NULL,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);''',
+'''
+CREATE TABLE IF NOT EXISTS admin_log (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    admin_id VARCHAR(255) NOT NULL,
+    admin_name VARCHAR(255) NOT NULL,
+    user_id VARCHAR(255) NOT NULL,
+    detail TEXT NOT NULL,
+    created_at TIMESTAMP NOT NULL
 );''')
 
 

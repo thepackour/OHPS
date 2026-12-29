@@ -15,8 +15,8 @@
 <title>{% block title %}OHPS{% endblock %}</title>
 <meta name="description" content="{{ t('OHPS는 &quot;One Hand Players Square&quot;의 약자로, 얼불춤을 한 손으로 즐기는 유저들을 위한 서버입니다.'|safe, 'OHPS stands for &quot;One Hand Players Square&quot;, established for those who enjoy ADOFAI with one hand.'|safe) }}">
 <link rel="icon" href="/static/favicon.png">
-<link rel="alternate" hreflang="ko" href="{{ path }}">
-<link rel="alternate" hreflang="en" href="/en{{ path }}">
+{% if not korean_only %}<link rel="alternate" hreflang="ko" href="{{ path }}">
+<link rel="alternate" hreflang="en" href="/en{{ path }}">{% endif %}
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;500;700;900&family=Quicksand:wght@700&display=swap">
@@ -30,9 +30,9 @@
     <a class="c-{{ color }}" href="{{ base }}{{ href }}"{% if path == href %} aria-current="page"{% endif %}>{{ t(ko, en) }}</a>
     {% endfor %}
   </nav>
-  <span class="lang"><a href="{{ path }}" lang="ko"{% if lang == 'ko' %} aria-current="true"{% endif %}>KO</a><a href="/en{{ path }}" lang="en"{% if lang == 'en' %} aria-current="true"{% endif %}>EN</a></span>
+  {% if not korean_only %}<span class="lang"><a href="{{ path }}" lang="ko"{% if lang == 'ko' %} aria-current="true"{% endif %}>KO</a><a href="/en{{ path }}" lang="en"{% if lang == 'en' %} aria-current="true"{% endif %}>EN</a></span>{% endif %}
   {% if username %}<a class="account" href="{{ base }}/register"{% if path == '/register' %} aria-current="page"{% endif %}>{{ username }}</a>
-  {% else %}<a class="account" href="/api/auth/login?lang={{ lang }}">{{ t('로그인', 'Login') }}</a>{% endif %}
+  {% else %}<a class="account" href="/api/auth/login?lang={{ 'admin' if korean_only else lang }}">{{ t('로그인', 'Login') }}</a>{% endif %}
 </div></header>
 <main>{% block main %}{% endblock %}</main>
 <footer>
