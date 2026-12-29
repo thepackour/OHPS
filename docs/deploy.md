@@ -1,6 +1,6 @@
 # 서버 배포
 
-`main`에 병합하면 [Deploy 워크플로우](../.github/workflows/deploy.yml)가 이미지를 빌드해 `ghcr.io/thepackour/ohps-helper`에 올리고, SSH로 서버에 접속해 새 이미지로 봇, API, 웹사이트, 상태 확인을 다시 실행한다.
+`main`에 병합하면 [Deploy 워크플로우](../.github/workflows/deploy.yml)가 이미지를 빌드해 `ghcr.io/thepackour/ohps-helper`에 올리고, SSH로 서버에 접속해 새 이미지로 바뀐 서비스만 다시 시작한다.
 
 sublumen 서버의 하위 서비스로, `~/sublumen/ohps/` 폴더만 쓴다. 네 컨테이너는 같은 이미지에서 실행 명령만 다르다.
 
@@ -14,6 +14,21 @@ sublumen 서버의 하위 서비스로, `~/sublumen/ohps/` 폴더만 쓴다. 네
 API와 웹사이트는 공용 `web` 네트워크에 붙고, 공용 nginx가 주소를 나눠 준다.
 
 서버에 필요한 것: SSH 접속(GitHub에서 접근 가능해야 함), Docker, Docker Compose v2.
+
+## 다시 시작하는 서비스
+
+컨테이너마다 지금 도는 커밋과 새 커밋을 비교해, 그 서비스가 쓰는 파일이 바뀌었을 때만 다시 시작한다. 규칙은 [changed_services.py](../deploy/changed_services.py)에 있다.
+
+| 바뀐 파일 | 다시 시작 |
+|---|---|
+| `main/OHPS_helper_ctx.py`, `main/admin.py`, `main/msgformat/` 등 봇 코드 | `ohps-bot` |
+| `main/api/` (`discord.py`는 `ohps-status`도) | `ohps-api` |
+| `main/web/`, `main/db/json/charts.json` | `ohps-web` |
+| `main/status/` | `ohps-status` |
+| `main/config.py`, 나머지 `main/db/`, `requirements.txt`, `Dockerfile`, `docker-compose.yml`, 목록에 없는 새 파일 | 전부 |
+| 문서, 테스트, 워크플로우 | 없음 |
+
+멈춰 있거나 어느 커밋인지 알 수 없는 컨테이너도 다시 시작한다. Actions에서 Run workflow로 직접 실행하면 네 서비스를 모두 새 이미지와 `.env`에 맞춘다.
 
 ## 처음 한 번만 할 일
 
