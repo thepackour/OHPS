@@ -237,6 +237,35 @@ button.button { border: 0; font: inherit; line-height: 1.35; cursor: pointer }
 .fields :focus-visible + span { outline: 3px solid #fff; outline-offset: 2px }
 .fields .button { grid-column: 1 / -1; padding: 13px 34px }
 
+/* 영상 제출 */
+.notes h2 { margin-bottom: 10px }
+.submit > header h2:not(#_) { letter-spacing: 0; font-family: Quicksand, Jua, sans-serif; font-weight: 700 }
+.submit .levels li { display: block; min-height: 0; padding: 0 }
+.submit .levels label { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; align-items: center; gap: 14px; min-height: 62px; padding-block: 7px; cursor: pointer }
+.submit label { position: relative }
+.submit [type=radio] { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer }
+.submit label:has([type=radio]:disabled) :is(input, &) { cursor: default }
+.submit label:has([type=radio]:focus-visible) { outline: 3px solid #fff; outline-offset: 2px }
+.picks i { width: 22px; height: 22px; border: 2px solid var(--c); border-radius: 50% }
+.picks :checked + i { background: var(--c); box-shadow: inset 0 0 0 4px #000 }
+.picks :disabled ~ :is(i, .song) { opacity: .45 }
+.picks label:hover :enabled ~ .song { color: var(--c) }
+.state { color: var(--c); font-weight: 700 }
+.level { display: grid; gap: 14px; margin-top: 22px; padding-top: 22px; border-top: 1px solid var(--line); scroll-margin-top: 84px }
+.level legend { float: left; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 4px 16px; width: 100%; padding: 0; font: 700 21px/1.35 Quicksand, Jua, sans-serif }
+.level .row li { padding: 0 }
+.level .row label { display: grid; align-content: start; height: 100%; padding: 7px 10px; cursor: pointer }
+.level .row li:has(:enabled:not(:checked)):hover { background: color-mix(in srgb, var(--c) 25%, #000) }
+.level .row li:has(:checked) { z-index: 1; border-color: #fff; background: #fff; color: #000; box-shadow: 0 0 20px -4px #fff }
+.level .row li:has(:checked) b { color: #000 }
+.level .row .pending { background: color-mix(in srgb, var(--c) 25%, #000) }
+.send { display: grid; justify-items: start; gap: 16px; margin-top: 18px }
+.send label { display: grid; gap: 6px; width: 100%; color: var(--c); font-weight: 700 }
+.send input { width: 100%; font-weight: 400 }
+.records.mine li { grid-template-columns: minmax(0, 1fr) 96px 130px; gap: 6px 14px }
+.records.mine .chip { grid-column: auto }
+.status.approved { color: #b6d7a8 } .status.rejected, .why { color: #ea9999 } .status.pending { color: #ffe599 }
+
 /* 관리자 페이지 */
 input[type=datetime-local], select { width: 100%; min-height: 46px; padding: 8px 14px; border: 2px solid #ffffff59; border-radius: 14px; background: #000; color: var(--ink); font: inherit; font-weight: 400 }
 .fields > h2 { grid-column: 1 / -1 }
@@ -251,6 +280,17 @@ form.card .button { justify-self: start }
 .records.log li { grid-template-columns: 180px minmax(0, 1fr) 170px }
 .records.log li > span { text-align: left; white-space: pre-line }
 .records.clears li { grid-template-columns: minmax(0, 1fr) auto 90px 74px }
+.records.log span > .status { display: inline }
+.review { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 26px; padding-bottom: 24px }
+.review iframe { width: 100%; aspect-ratio: 16 / 9; border: 0; border-radius: 14px; background: #000 }
+.review > div { display: grid; align-content: start; gap: 8px }
+.review h3 { font-size: 21px; line-height: 1.35 }
+.review form:not(.fields) { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 10px }
+.review input[type=number] { width: 130px }
+.review .remove summary { justify-self: start }
+.review .remove .fields { padding-bottom: 0 }
+.review .remove form button { justify-self: start }
+.warn { color: #ea9999 }
 .remove { display: contents }
 .remove summary, .remove button:not(.button) { display: grid; place-items: center; min-height: 44px; padding: 0 16px; border: 2px solid #ffffff59; border-radius: 14px; background: #000; color: var(--ink); font: inherit; cursor: pointer; list-style: none }
 .remove summary::-webkit-details-marker { display: none }
@@ -283,6 +323,9 @@ form.card .button { justify-self: start }
   .forms, .commands { grid-template-columns: minmax(0, 1fr); gap: 12px }
   .fields { grid-template-columns: minmax(0, 1fr) }
   .admin-forms { grid-template-columns: minmax(0, 1fr) }
+  .review { grid-template-columns: minmax(0, 1fr) }
+  .records.mine li { grid-template-columns: minmax(0, 1fr) auto }
+  .records.mine .chip { justify-self: start }
   .records li { grid-template-columns: minmax(0, 1fr) auto auto; }
   .records li > :first-child { grid-column: 1 / -1 }
   .records.log li { grid-template-columns: minmax(0, 1fr) }

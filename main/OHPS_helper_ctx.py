@@ -254,12 +254,12 @@ async def sheet(interaction: discord.Interaction):
                                             '- [여기를 클릭하세요!ㅣClick Here!](<https://docs.google.com/spreadsheets/d/11swc3daTDK7USlzFbhBRBDC4nMbqsanlyThaA9lvloA/edit?usp=sharing>)')
 
 
-@bot.tree.command(name="form", description="영상 제출 폼 링크를 제공합니다ㅣGives you Video Submission Form link")
+@bot.tree.command(name="form", description="영상 제출 링크를 제공합니다ㅣGives you Video Submission link")
 async def form(interaction: discord.Interaction):
-    await interaction.response.send_message('## 퀘스트 영상 제출 폼ㅣQuest Video Submission Form\n'
-                                            '- [여기를 클릭하세요!ㅣClick Here!](<https://forms.gle/xKaB8prHGxnjTVFf6>)\n'
-                                            '## 티어 승급 영상 제출 폼ㅣTier Elevation Video Submission Form\n'
-                                            '- [여기를 클릭하세요!ㅣClick Here!](<https://forms.gle/B1twVnyvKMU24z5c9>)\n')
+    await interaction.response.send_message('## 퀘스트 영상 제출ㅣQuest Video Submission\n'
+                                            f'- [여기를 클릭하세요!ㅣClick Here!](<{SITE_URL}/submit>)\n'
+                                            '## 티어 승급 영상 제출ㅣTier Elevation Video Submission\n'
+                                            f'- [여기를 클릭하세요!ㅣClick Here!](<{SITE_URL}/submit/tier>)\n')
 
 
 shown_maintenance = None  # 상태 메시지에 반영한 점검 여부

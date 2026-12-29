@@ -84,6 +84,22 @@ CREATE TABLE IF NOT EXISTS admin_log (
     user_id VARCHAR(255) NOT NULL,
     detail TEXT NOT NULL,
     created_at TIMESTAMP NOT NULL
+);''',
+'''
+CREATE TABLE IF NOT EXISTS video_submissions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id VARCHAR(255) NOT NULL,
+    level_id INT,
+    part VARCHAR(255),
+    challenge VARCHAR(255),
+    video VARCHAR(255) NOT NULL,
+    created_at TIMESTAMP NOT NULL,
+    status VARCHAR(255) NOT NULL DEFAULT 'pending',
+    reason VARCHAR(255),
+    note VARCHAR(255),
+    admin_id VARCHAR(255),
+    admin_name VARCHAR(255),
+    reviewed_at TIMESTAMP
 );''')
 
 

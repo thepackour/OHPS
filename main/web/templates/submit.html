@@ -1,0 +1,66 @@
+{% extends 'base.html' %}
+{% from 'base.html' import stars with context %}
+{% from 'submit_parts.html' import show_result, state, notes, send, submitted with context %}
+{% block title %}{{ t('퀘스트 영상 제출', 'Quest Video Submission') }}ㅣOHPS{% endblock %}
+{% set ready = mine and mine.registered %}
+{% macro pick(value, off) %}<input type="radio" name="target" value="{{ value }}" required{% if off or not ready %} disabled{% endif %}>{% endmacro %}
+{% block main %}
+<div class="title">
+  <h1>{{ t('퀘스트 영상 제출', 'Quest Video Submission') }}</h1>
+  <p>{{ t('퀘스트 완료 후 여기에 영상을 제출해주세요!', 'After your quest is done, submit the video here!') }}</p>
+</div>
+{{ show_result(result) }}
+{{ notes(t('특별한 언급이 없는 경우 엄격 판정만 인정됩니다.', "If there's no specific mention, only strict clear is allowed.")) }}
+{% if quest %}
+<form class="card submit c-{{ quest.color }}" method="post" action="/api/submit">
+  <input type="hidden" name="lang" value="{{ lang }}"><input type="hidden" name="quest" value="{{ quest.id }}">
+  <header><h2>{{ quest.name }}</h2>{{ stars(quest.stars) }}</header>
+  <p class="req"><b>{{ t('조건', 'Requirements') }}</b>{{ t(*quest.req) }}<a href="{{ base }}/submit">{{ t('목록', 'List') }}</a></p>
+  {% if quest.collab %}
+  <p class="desc">{{ t('각 레벨마다 아직 완료되지 않은 파트 하나만 도전할 수 있으며, 이미 도전한 레벨은 다시 도전할 수 없습니다.', "You can only attempt one unfinished part per level, and once you've tried a level, you can't try it again.") }}</p>
+  {% for level in quest.levels %}
+  <fieldset class="level" id="level-{{ level.id }}">
+    <legend><b>{{ level.title }}</b>{% if level.state %}{{ state(level.state) }}{% endif %}</legend>
+    {% for row in level.rows %}
+    <div class="row">
+      <p><b>{{ row.name }}</b><span>{{ row.done }}/{{ row.tiles|length }}</span></p>
+      <ol>
+        {% for tile in row.tiles %}<li{% if tile.state %} class="{{ tile.state }}"{% endif %}><label>{{ pick('part:' ~ tile.part, tile.state or level.state) }}<b>{{ loop.index }}</b>{{ tile.start }} ~ {{ tile.end }}{% if tile.state == 'pending' %}{{ state('pending') }}{% endif %}</label></li>{% endfor %}
+      </ol>
+    </div>
+    {% else %}
+    <p class="empty">{{ t('준비중', 'Preparing') }}</p>
+    {% endfor %}
+  </fieldset>
+  {% endfor %}
+  {% else %}
+  <ul class="levels picks">
+    {% for level in quest.levels %}
+    <li><label>{{ pick('level:%s' % level.id, level.state) }}<i></i><span class="song">{{ level.title }}{% if level.creator %}<small>{{ level.creator }}</small>{% endif %}</span>
+      {% if level.state %}{{ state(level.state) }}{% else %}<span class="exp">{{ level.exp }}<small>EXP</small></span>{% endif %}</label></li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+  {{ send(mine, 'submit?quest=%s' % quest.id) }}
+</form>
+{% else %}
+<section>
+  <div class="heading"><h2>{{ t('퀘스트의 이름을 골라주세요.', 'Choose the name of the quest.') }}</h2></div>
+  <div class="index">
+    {% for event in quests if event.event %}
+    <section>
+      <b>{{ t('이벤트 퀘스트', 'Event Quest') }}</b>
+      <ul><li><a class="c-grey" href="{{ base }}/submit?quest={{ event.id }}">{{ event.name }}</a></li></ul>
+    </section>
+    {% endfor %}
+    {% for n, group in quests|rejectattr('event')|groupby('stars') %}
+    <section>
+      {{ stars(n) }}
+      <ul>{% for quest in group %}<li><a class="c-{{ quest.color }}" href="{{ base }}/submit?quest={{ quest.id }}">{{ quest.name }}</a></li>{% endfor %}</ul>
+    </section>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+{% if ready %}{{ submitted(mine.submissions|rejectattr('challenge')|list) }}{% endif %}
+{% endblock %}

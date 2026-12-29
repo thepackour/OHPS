@@ -1,0 +1,58 @@
+{# 영상 제출 화면에서 같이 쓰는 조각. 문구는 구글 폼, 시트, 봇에 있던 것을 쓴다 #}
+{% set results = {
+  'submitted': ('성공적으로 제출되었습니다!', 'Successfully submitted!'),
+  'already': ('이미 클리어했거나 검토 중인 레벨입니다.', 'You have already cleared this level, or it is under examination.'),
+  'taken': ('이미 완료되었거나 검토 중인 파트입니다.', 'This part is already finished or under examination.'),
+  'wrong-video': ('유튜브 링크만 가능합니다.', 'Only Youtube link is allowed.'),
+  'wrong': ('잘못된 입력입니다. 다시 시도해주세요.', 'Wrong input. Please try again.'),
+  'error': ('오류가 발생했습니다. 다시 시도해주세요.', 'An error occurred. Please try again.'),
+} %}
+{% macro show_result(result) %}
+{% if result in results %}<p class="result {{ 'wrong' if result != 'submitted' }}" role="status">{{ t(*results[result]) }}</p>{% endif %}
+{% endmacro %}
+{% macro state(name) %}<small class="state">{{ t('클리어', 'Clear') if name == 'done' else t('검토 중', 'Under examination') }}</small>{% endmacro %}
+{% macro notes(strict) %}
+<section class="elevation notes">
+  <div>
+    <h2>{{ t('필독 사항', 'IMPORTANT') }}</h2>
+    <ol>
+      <li>{{ t('서버에 등록된 유저여야 합니다.', 'You should be registered in the server.') }}</li>
+      <li>{{ t('한손 클리어 영상만 인정됩니다.', 'Only one-handed clear video is allowed.') }}</li>
+      <li>{{ strict }}</li>
+      <li>{{ t('제출 영상에는 키뷰어, 손캠이 필요합니다.', 'Submission video must include keyviewer and hand-cam.') }}</li>
+      <li>{{ t('제출은 유튜브 링크만 가능합니다.', 'Only Youtube link is allowed for submission.') }}</li>
+    </ol>
+  </div>
+</section>
+{% endmacro %}
+{# 로그인과 등록을 마쳐야 링크를 적을 수 있다 #}
+{% macro send(mine, to) %}
+<div class="send">
+{% if not mine %}
+  <a class="button discord" href="/api/auth/login?lang={{ lang }}&to={{ to|urlencode }}"><b>{{ t('디스코드로 로그인', 'Login with Discord') }}</b></a>
+{% elif not mine.registered %}
+  <p>{{ t('서버에 등록된 유저여야 합니다.', 'You should be registered in the server.') }}</p>
+  <a class="button" href="{{ base }}/register"><b>{{ t('등록', 'Register') }}</b></a>
+{% else %}
+  <label>{{ t('제출 영상 링크를 적어주세요.', 'Write the video link to submit.') }}<input type="text" name="video" inputmode="url" placeholder="https://youtu.be/" maxlength="255" autocomplete="off" required></label>
+  <button class="button"><b>{{ t('제출', 'Submit') }}</b></button>
+{% endif %}
+</div>
+{% endmacro %}
+{% macro submitted(rows) %}
+{% if rows %}
+<section>
+  <h2>{{ t('제출 영상', 'Submission Video') }}</h2>
+  <ul class="records mine">
+    {% for row in rows %}
+    <li>
+      <span><b>{{ row.title }}</b><small>{% if row.challenge %}Tier {{ row.challenge[0] }}{% else %}{{ row.quest }}{% if row.part %} · {{ row.part }}{% endif %}{% endif %} · {{ row.created_at[:16] }}</small>
+        {% if row.status == 'rejected' %}<small class="why">{{ [t(*row.reason) if row.reason and (row.reason[1] != 'Other' or not row.note), row.note]|select|join(' ') }}</small>{% endif %}</span>
+      <a class="chip youtube" href="{{ row.video }}" target="_blank" rel="noopener">Youtube</a>
+      <b class="status {{ row.status }}">{{ {'pending': t('검토 중', 'Under examination'), 'approved': t('승인', 'Approved'), 'rejected': t('거절', 'Rejected')}[row.status] }}</b>
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+{% endmacro %}

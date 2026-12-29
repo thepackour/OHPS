@@ -184,15 +184,18 @@ def _insert_level_clear(con, tasks, admin, user_id, quest, level, created_at, ex
     return 'added'
 
 
-def add_level_clear(admin, user_id, level_id, created_at, exp=None):
+def try_level_clear(con, tasks, admin, user_id, level_id, created_at, exp=None):
     """이벤트 퀘스트는 정확도와 제출 순서에 따라 보상이 달라서 exp를 직접 정한다. 나머지는 정해진 보상을 준다"""
-    with _transaction() as (con, tasks):
-        level = _one(con, 'SELECT * FROM levels WHERE id = ?', level_id)
-        quest = level and _one(con, 'SELECT * FROM quests WHERE id = ?', level['quest_id'])
-        if not quest or (quest['type'] == data.EVENT) != (exp is not None) or not _one(con, 'SELECT id FROM users WHERE id = ?', user_id):
-            return 'wrong'
-        if _one(con, 'SELECT id FROM level_clears WHERE user_id = ? AND level_id = ?', user_id, level_id): return 'already'
-        return _insert_level_clear(con, tasks, admin, user_id, quest, level, created_at, exp)
+    level = _one(con, 'SELECT * FROM levels WHERE id = ?', level_id)
+    quest = level and _one(con, 'SELECT * FROM quests WHERE id = ?', level['quest_id'])
+    if not quest or (quest['type'] == data.EVENT) != (exp is not None) or not _one(con, 'SELECT id FROM users WHERE id = ?', user_id):
+        return 'wrong'
+    if _one(con, 'SELECT id FROM level_clears WHERE user_id = ? AND level_id = ?', user_id, level_id): return 'already'
+    return _insert_level_clear(con, tasks, admin, user_id, quest, level, created_at, exp)
+
+
+def add_level_clear(admin, user_id, level_id, created_at, exp=None):
+    with _transaction() as (con, tasks): return try_level_clear(con, tasks, admin, user_id, level_id, created_at, exp)
 
 
 def add_quest_clear(admin, user_id, quest_id, created_at):
@@ -245,7 +248,7 @@ def delete_quest_clear(admin, user_id, clear_id):
     return 'deleted'
 
 
-def _find_part(quest_id, part):
+def find_part(quest_id, part):
     """합작 파트가 있는 레벨. 없는 파트면 None"""
     for quest in data.get_collab_quests():
         for n, level in enumerate(quest['levels'], start=1):
@@ -255,30 +258,36 @@ def _find_part(quest_id, part):
     return None
 
 
-def add_part(admin, user_id, quest_id, part, video, created_at):
+def try_part(con, tasks, admin, user_id, quest_id, part, video, created_at):
     """합작 파트를 완료로 바꾸고 레벨 클리어도 넣는다. 레벨마다 한 파트만 할 수 있다"""
-    found = _find_part(quest_id, part)
-    if not found: return 'wrong'
+    found = find_part(quest_id, part)
+    if not found or not _one(con, 'SELECT id FROM users WHERE id = ?', user_id): return 'wrong'
     quest, level = found
-    with _transaction() as (con, tasks):
-        if not _one(con, 'SELECT id FROM users WHERE id = ?', user_id): return 'wrong'
-        if _one(con, '''
-            SELECT progress.id FROM collab_quest_progress AS progress JOIN level_clears ON level_clears.id = level_clear_id
-            JOIN levels ON levels.id = level_id WHERE quest_id = ? AND part = ?
-        ''', quest_id, part): return 'taken'
-        find_clear = 'SELECT id FROM level_clears WHERE user_id = ? AND level_id = ?'
-        clear, result = _one(con, find_clear, user_id, level['id']), 'added'
-        if clear:
-            # 파트 없이 레벨 클리어만 기록된 경우에는 파트만 채운다. 경험치는 이미 받았다
-            if _one(con, 'SELECT id FROM collab_quest_progress WHERE level_clear_id = ?', clear['id']): return 'already'
-            result = 'part-only'
-        else:
-            result = _insert_level_clear(con, tasks, admin, user_id, quest, level, created_at)
-            clear = _one(con, find_clear, user_id, level['id'])
-        con.execute('INSERT INTO collab_quest_progress (level_clear_id, part, video, created_at) VALUES (?, ?, ?, ?)',
-                    (clear['id'], part, video, created_at))
-        _log(con, admin, user_id, f"합작 파트 추가: {quest['name']}ㅣ{part}")
-        return result
+    if is_part_done(con, quest_id, part): return 'taken'
+    find_clear = 'SELECT id FROM level_clears WHERE user_id = ? AND level_id = ?'
+    clear, result = _one(con, find_clear, user_id, level['id']), 'added'
+    if clear:
+        # 파트 없이 레벨 클리어만 기록된 경우에는 파트만 채운다. 경험치는 이미 받았다
+        if _one(con, 'SELECT id FROM collab_quest_progress WHERE level_clear_id = ?', clear['id']): return 'already'
+        result = 'part-only'
+    else:
+        result = _insert_level_clear(con, tasks, admin, user_id, quest, level, created_at)
+        clear = _one(con, find_clear, user_id, level['id'])
+    con.execute('INSERT INTO collab_quest_progress (level_clear_id, part, video, created_at) VALUES (?, ?, ?, ?)',
+                (clear['id'], part, video, created_at))
+    _log(con, admin, user_id, f"합작 파트 추가: {quest['name']}ㅣ{part}")
+    return result
+
+
+def is_part_done(con, quest_id, part):
+    return bool(_one(con, '''
+        SELECT progress.id FROM collab_quest_progress AS progress JOIN level_clears ON level_clears.id = level_clear_id
+        JOIN levels ON levels.id = level_id WHERE quest_id = ? AND part = ?
+    ''', quest_id, part))
+
+
+def add_part(admin, user_id, quest_id, part, video, created_at):
+    with _transaction() as (con, tasks): return try_part(con, tasks, admin, user_id, quest_id, part, video, created_at)
 
 
 def delete_part(admin, progress_id):
@@ -330,22 +339,29 @@ def set_tier(admin, user_id, tier):
     return 'tier'
 
 
-def add_challenge_clear(admin, user_id, level, created_at):
+def challenge_tier(level):
+    """챌린지 레벨이 속한 티어. 없는 레벨이면 None"""
+    return next((tier for tier, levels in data.get_challenges().items() if level in (l['id'] for l in levels)), None)
+
+
+def try_challenge_clear(con, tasks, admin, user_id, level, created_at):
     """(결과, 새 티어). 티어의 챌린지 레벨을 모두 깨면 한 단계 승급한다. 승급하지 않았으면 새 티어는 None"""
-    with _transaction() as (con, tasks):
-        user = _one(con, 'SELECT tier FROM users WHERE id = ?', user_id)
-        tier = next((tier for tier, levels in data.get_challenges().items() if level in (l['id'] for l in levels)), None)
-        # 티어는 한 단계씩만 오르므로 바로 위 티어의 레벨만 받는다
-        if not user or tier is None or tier != user['tier'] - 1: return 'wrong', None
-        if _one(con, 'SELECT id FROM challenge_submission WHERE user_id = ? AND level = ?', user_id, level):
-            return 'already', None
-        con.execute('INSERT INTO challenge_submission (user_id, level, created_at) VALUES (?, ?, ?)', (user_id, level, created_at))
-        tasks.append({'type': 'challenge clear', 'submitted_at': created_at, 'user_id': user_id, 'level': level})
-        _log(con, admin, user_id, f'챌린지 클리어 추가: {level}')
-        if not _challenges_done(con, user_id, tier): return 'added', None
-        tasks.append({'type': 'tier up', 'submitted_at': created_at, 'user_id': user_id, 'tier': tier})
-        _set_tier(con, admin, user_id, tier + 1, tier)
-        return 'tier-up', tier
+    user, tier = _one(con, 'SELECT tier FROM users WHERE id = ?', user_id), challenge_tier(level)
+    # 티어는 한 단계씩만 오르므로 바로 위 티어의 레벨만 받는다
+    if not user or tier is None or tier != user['tier'] - 1: return 'wrong', None
+    if _one(con, 'SELECT id FROM challenge_submission WHERE user_id = ? AND level = ?', user_id, level):
+        return 'already', None
+    con.execute('INSERT INTO challenge_submission (user_id, level, created_at) VALUES (?, ?, ?)', (user_id, level, created_at))
+    tasks.append({'type': 'challenge clear', 'submitted_at': created_at, 'user_id': user_id, 'level': level})
+    _log(con, admin, user_id, f'챌린지 클리어 추가: {level}')
+    if not _challenges_done(con, user_id, tier): return 'added', None
+    tasks.append({'type': 'tier up', 'submitted_at': created_at, 'user_id': user_id, 'tier': tier})
+    _set_tier(con, admin, user_id, tier + 1, tier)
+    return 'tier-up', tier
+
+
+def add_challenge_clear(admin, user_id, level, created_at):
+    with _transaction() as (con, tasks): return try_challenge_clear(con, tasks, admin, user_id, level, created_at)
 
 
 def delete_challenge_clear(admin, user_id, clear_id):

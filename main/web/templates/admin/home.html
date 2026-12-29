@@ -2,7 +2,7 @@
 {% from 'admin/parts.html' import tier, remove %}
 {% block title %}관리자ㅣOHPS{% endblock %}
 {% block main %}
-<div class="title"><h1>관리자</h1><p><a href="/admin/quests">퀘스트와 이벤트</a> · <a href="/admin/collab">합작 진행도</a></p></div>
+<div class="title"><h1>관리자</h1><p><a href="/admin/submissions">영상 제출{% if pending %} ({{ pending }}){% endif %}</a> · <a href="/admin/quests">퀘스트와 이벤트</a> · <a href="/admin/collab">합작 진행도</a></p></div>
 <section>
   <div class="heading">
     <h2>유저</h2>

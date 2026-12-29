@@ -1,0 +1,31 @@
+{% extends 'base.html' %}
+{% from 'submit_parts.html' import show_result, state, notes, send, submitted with context %}
+{% block title %}{{ t('티어 승급 영상 제출', 'Tier Elevation Video Submission') }}ㅣOHPS{% endblock %}
+{% set names = {1: ('αlpha', 'red'), 2: ('βeta', 'orange'), 3: ('γamma', 'yellow')} %}
+{% block main %}
+<div class="title">
+  <h1>{{ t('티어 승급 영상 제출', 'Tier Elevation Video Submission') }}</h1>
+  <p>{{ t('여기에 티어 승급 영상을 제출해주세요!', 'Submit the video for Tier Elevation here!') }}</p>
+</div>
+{{ show_result(result) }}
+{{ notes(t('엄격 판정만 인정됩니다.', 'Only strict clear is allowed.')) }}
+{% if levels %}
+<form class="card submit c-{{ names[tier][1] }}" method="post" action="/api/submit">
+  <input type="hidden" name="lang" value="{{ lang }}"><input type="hidden" name="tier" value="1">
+  <header><h2>Tier {{ tier }}ㅣ{{ names[tier][0] }}</h2></header>
+  <p class="desc">{{ t('챌린지 레벨을 모두 클리어하고 영상을 제출하면 검토 후 티어가 상승합니다.', 'If you complete all the challenge levels and submit the video, your tier rises after the examination.') }}</p>
+  <ul class="levels picks">
+    {% for level in levels %}
+    <li><label><input type="radio" name="target" value="challenge:{{ level.id }}" required{% if level.state %} disabled{% endif %}><i></i><span class="song">{{ level.title }}{% if level.creator %}<small>{{ level.creator }}</small>{% endif %}</span>
+      {% if level.state %}{{ state(level.state) }}{% endif %}</label></li>
+    {% endfor %}
+  </ul>
+  {{ send(mine, 'submit/tier') }}
+</form>
+{% elif mine and mine.registered %}
+<p class="empty">Tier 1ㅣαlpha</p>
+{% else %}
+{{ send(mine, 'submit/tier') }}
+{% endif %}
+{% if mine and mine.registered %}{{ submitted(mine.submissions|selectattr('challenge')|list) }}{% endif %}
+{% endblock %}
