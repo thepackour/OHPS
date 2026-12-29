@@ -3,10 +3,11 @@ import sqlite3
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
-from main.api import admin, data, register
+from main.api import admin, data, register, submissions
 
 app = FastAPI(title='OHPS API', docs_url=None, redoc_url=None, openapi_url=None)
 app.include_router(register.router)
+app.include_router(submissions.router)
 app.include_router(admin.router)
 
 app.get('/api/quests')(data.get_quests)

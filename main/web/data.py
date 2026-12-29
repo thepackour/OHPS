@@ -16,6 +16,15 @@ REQUIREMENTS = {
 }
 COLLAB_REQUIREMENT = ('원하는 파트 하나만 한손 클리어', 'Complete only one part you want')
 
+# 거절한 이유. 영상과 관련된 것 말고는 제출 화면의 필독 사항과 같다
+REASONS = {
+    'one-hand': ('한손 클리어 영상만 인정됩니다.', 'Only one-handed clear video is allowed.'),
+    'strict': ('엄격 판정만 인정됩니다.', 'Only strict clear is allowed.'),
+    'camera': ('제출 영상에는 키뷰어, 손캠이 필요합니다.', 'Submission video must include keyviewer and hand-cam.'),
+    'video': ('영상을 볼 수 없습니다.', 'The video cannot be played.'),
+    'other': ('기타', 'Other'),
+}
+
 # 퀘스트 색은 첫 번째부터 무지개 순서로 돌아간다
 COLORS = ('red', 'orange', 'yellow', 'green', 'sky', 'indigo', 'violet')
 
@@ -88,6 +97,59 @@ def get_username(cookie):
 def get_me(cookie):
     """디스코드로 로그인한 유저. 로그인하지 않았으면 None"""
     return _get('/me', {'Cookie': cookie}) if cookie else None
+
+
+def _get_mine(cookie):
+    """로그인한 유저의 클리어와 제출한 영상. 로그인하지 않았으면 None"""
+    mine = _get('/submissions', {'Cookie': cookie}) if cookie else None
+    if mine and mine['registered']: mine['submissions'] = [_with_names(row) for row in mine['submissions']]
+    return mine
+
+
+def _with_names(row):
+    return {**with_link({**row, 'song': row['song'] or ''}), 'reason': REASONS.get(row['reason']),
+            'video_id': row['video'].split('v=')[1][:11], 'start': row['video'].partition('&t=')[2]}
+
+
+def get_submit(cookie, quest_id=''):
+    """영상을 제출할 퀘스트 목록과 고른 퀘스트. 레벨마다 제출할 수 없으면 state에 이유가 있다"""
+    quests, event = get_quests(), _get('/event')
+    if event:
+        quests.insert(0, {**event, 'id': event['quest_id'], 'color': 'grey', 'event': True, 'collab': False,
+                          'req': (event['req_kor'], event['req_eng']),
+                          'levels': [with_link({**level, 'id': level['level_id'][0]}) for level in event['levels']]})
+    mine = _get_mine(cookie)
+    quest = next((quest for quest in quests if str(quest['id']) == quest_id), None)
+    if quest:
+        if quest['collab']: quest = {**next(q for q in get_collab_quests() if q['id'] == quest['id']), 'collab': True}
+        cleared, pending, parts = set(), {}, set()
+        if mine and mine['registered']:
+            cleared, parts = set(mine['cleared']), set(mine['pending_parts'])
+            pending = {row['level_id']: row for row in mine['submissions'] if row['status'] == 'pending'}
+        for n, level in enumerate(quest['levels'], start=1):
+            level['state'] = 'done' if level['id'] in cleared else 'pending' if level['id'] in pending else None
+            for row in level.get('rows', ()):
+                for k, tile in enumerate(row['tiles'], start=1):
+                    tile['part'] = f"{quest['id']}:{n}-{row['name']}-{k}"
+                    tile['state'] = 'done' if tile['done'] else 'pending' if tile['part'] in parts else None
+    return {'quests': quests, 'quest': quest, 'mine': mine}
+
+
+def get_submit_tier(cookie):
+    """다음 티어의 챌린지 레벨"""
+    mine, tier, levels = _get_mine(cookie), None, []
+    if mine and mine['registered']:
+        tier = mine['tier'] - 1
+        pending = {row['challenge'] for row in mine['submissions'] if row['status'] == 'pending'}
+        levels = [{**level, 'state': 'done' if level['id'] in mine['challenges'] else 'pending' if level['id'] in pending else None}
+                  for level in get_challenges().get(tier, [])]
+    return {'mine': mine, 'tier': tier, 'levels': levels}
+
+
+def get_admin_submissions(cookie):
+    found = _get('/admin/submissions', {'Cookie': cookie or ''})
+    for row in found['pending']: row['req'] = COLLAB_REQUIREMENT if row['part'] else REQUIREMENTS.get(row['req'], ('', ''))
+    return {**{key: [_with_names(row) for row in rows] for key, rows in found.items()}, 'reasons': REASONS}
 
 
 def get_admin_home(q, cookie):

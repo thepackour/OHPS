@@ -5,7 +5,7 @@ import urllib.parse
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import RedirectResponse
 
-from main.api import catalog, discord, records, session
+from main.api import catalog, discord, records, session, submissions
 from main.api.register import MAX_LENGTH, clean_details, read_form
 
 
@@ -41,7 +41,8 @@ def number(text):
 
 @router.get('')
 def home(q: str = '', admin: dict = Depends(require_admin)):
-    return {'users': records.search_users(q.strip()), 'log': records.get_log(), 'maintenance': catalog.is_maintenance()}
+    return {'users': records.search_users(q.strip()), 'log': records.get_log(), 'pending': submissions.count_pending(),
+            'maintenance': catalog.is_maintenance()}
 
 
 @router.get('/users/{user_id}')
@@ -143,6 +144,35 @@ def delete_part(progress_id: int, form: dict = Depends(read_form), admin: dict =
 def reset_row(form: dict = Depends(read_form), admin: dict = Depends(require_admin)):
     quest_id = number(form.get('quest_id'))
     return back_to_collab('wrong' if quest_id is None else records.reset_row(admin, quest_id, form.get('row', '')))
+
+
+def back_to_submissions(result):
+    return RedirectResponse(f'/admin/submissions?result={result}', status_code=303)
+
+
+@router.get('/submissions')
+def get_submissions(admin: dict = Depends(require_admin)):
+    return submissions.get_all()
+
+
+@router.post('/submissions/{submission_id}/approve')
+def approve(submission_id: int, form: dict = Depends(read_form), admin: dict = Depends(require_admin)):
+    exp = number(form['exp']) if 'exp' in form else None  # 이벤트 퀘스트만 보낸다
+    if 'exp' in form and exp is None: return back_to_submissions('wrong')
+    result, user_id, tier = submissions.approve(admin, submission_id, exp)
+    if tier:
+        try: discord.set_tier(user_id, tier)
+        except (OSError, discord.NotMember) as e:
+            print(f'티어 역할을 바꾸지 못함: {e!r}')
+            return back(user_id, 'role-error')  # 유저 화면에서 다시 시도할 수 있다
+    return back_to_submissions(result)
+
+
+@router.post('/submissions/{submission_id}/reject')
+def reject(submission_id: int, form: dict = Depends(read_form), admin: dict = Depends(require_admin)):
+    reason, note = form.get('reason'), form.get('note', '').strip()
+    if reason not in submissions.REASONS or reason == 'other' and not note or len(note) > 255: return back_to_submissions('wrong')
+    return back_to_submissions(submissions.reject(admin, submission_id, reason, note or None))
 
 
 @router.post('/maintenance')

@@ -1,5 +1,5 @@
 {% extends 'base.html' %}
-{% from 'base.html' import form_link with context %}
+{% from 'base.html' import submit_link with context %}
 {% block main %}
 <section class="hero">
   <img src="/static/logo.webp" width="960" height="960" alt="One Hand Players Square">
@@ -24,7 +24,7 @@
   <a class="c-blue" href="{{ base }}/tiers"><b>{{ t('티어', 'Tier') }}</b></a>
 </nav>
 <section class="forms">
-  {{ form_link(links.quest_form, '퀘스트 영상 제출', 'Quest Video Submission') }}
-  {{ form_link(links.tier_form, '티어 승급 영상 제출', 'Tier Elevation Video Submission') }}
+  {{ submit_link('', '퀘스트 영상 제출', 'Quest Video Submission') }}
+  {{ submit_link('/tier', '티어 승급 영상 제출', 'Tier Elevation Video Submission') }}
 </section>
 {% endblock %}

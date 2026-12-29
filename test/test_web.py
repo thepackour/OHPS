@@ -12,7 +12,7 @@ import urllib.error
 import urllib.request
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-PAGES = ('/', '/quests', '/collab', '/levels', '/tiers', '/register')
+PAGES = ('/', '/quests', '/collab', '/levels', '/tiers', '/register', '/submit', '/submit?quest=1', '/submit?quest=7', '/submit/tier')
 
 
 class WebTest(unittest.TestCase):
@@ -46,7 +46,7 @@ class WebTest(unittest.TestCase):
     def get(self, path, base=None):
         opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
         try:
-            with opener.open((base or self.web_url) + path) as res: return res.status, res.read().decode()
+            with opener.open(urllib.request.Request((base or self.web_url) + path, headers={'Cookie': 'a=b'})) as res: return res.status, res.read().decode()
         except urllib.error.HTTPError as e:
             with e: return e.code, e.read().decode()
 
@@ -171,6 +171,35 @@ class WebTest(unittest.TestCase):
             for path in ('/admin/quests/99', '/admin/quests/x'): self.assertEqual(self.get(path)[0], 404)
             os.environ['ADMIN_ROLE'] = '98'
             self.assertEqual(self.get('/admin/users/1')[0], 403)
+
+    def test_submit_pages(self):
+        from unittest import mock
+        from main.api import discord, session
+        self.assertIn('/api/auth/login?lang=en&to=submit%3Fquest%3D7', self.get('/en/submit?quest=7')[1])
+        self.assertIn('href="/en/submit?quest=7" lang="en"', self.get('/submit?quest=7')[1])
+        for page in ('/', '/quests', '/collab', '/tiers'): self.assertNotIn('forms.gle', self.get(page)[1])
+        with (mock.patch.object(session, 'read', lambda request, name: {'id': '1', 'username': 'x'}),
+              mock.patch.object(discord, 'get_roles', lambda user_id: ['99']),
+              mock.patch.dict(os.environ, {'ADMIN_ROLE': '99'})):
+            self.assertIn('href="/register"><b>등록', self.get('/submit?quest=1')[1])
+            self.execute("""
+            INSERT INTO users (id, username) VALUES ('1', '<b>x');
+            INSERT INTO level_clears (user_id, level_id) VALUES ('1', 1);
+            INSERT INTO video_submissions (user_id, level_id, part, challenge, video, created_at, status, reason, note) VALUES
+                ('1', 2, NULL, NULL, 'https://www.youtube.com/watch?v=abcdefghijk&t=90', '2026-01-01 12:30:00', 'pending', NULL, NULL),
+                ('1', 9999, NULL, NULL, 'https://www.youtube.com/watch?v=abcdefghijk', '2026-01-01 12:30:00', 'pending', NULL, NULL),
+                ('1', NULL, NULL, '3-1', 'https://www.youtube.com/watch?v=abcdefghijk', '2026-01-01 12:30:00', 'rejected', 'camera', '<i>note');
+            """)
+            self.addCleanup(self.execute, 'DELETE FROM users; DELETE FROM level_clears; DELETE FROM video_submissions')
+            html = self.get('/submit?quest=1')[1]
+            for level, state in ((1, ' disabled'), (2, ' disabled'), (3, '')):
+                self.assertIn(f'value="level:{level}" required{state}>', html)
+            self.assertIn('value="part:7:2-A-1" required>', self.get('/submit?quest=7')[1])
+            html = self.get('/submit/tier')[1]
+            for text in ('value="challenge:3-1" required>', '키뷰어, 손캠이 필요합니다. &lt;i&gt;note'): self.assertIn(text, html)
+            html = self.get('/admin/submissions')[1]
+            for text in ('embed/abcdefghijk?start=90', '없는 레벨', '&lt;b&gt;x', '같은 영상으로 낸 제출이 2개'): self.assertIn(text, html)
+            self.assertIn('영상 제출 (2)', self.get('/admin')[1])
 
     def test_level_matches_bot(self):
         from main.calc import EXPtoLevel

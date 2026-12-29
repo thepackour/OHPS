@@ -1,0 +1,57 @@
+{% extends 'base.html' %}
+{% block title %}영상 제출ㅣOHPS{% endblock %}
+{% set results = {
+  'added': '승인했습니다. 클리어를 추가했고, 잠시 뒤 디스코드에 알림이 올라갑니다.',
+  'added-all': '승인했습니다. 퀘스트의 레벨을 모두 깨서 올클리어도 추가했습니다.',
+  'part-only': '승인했습니다. 이미 레벨 클리어가 있어서 파트 진행도만 추가했습니다.',
+  'tier-up': '승인했습니다. 챌린지 레벨을 모두 깨서 티어와 디스코드 역할도 올렸습니다.',
+  'rejected': '거절했습니다. 유저의 제출 화면에 이유가 나옵니다.',
+  'already': '이미 있는 클리어라서 승인하지 않았습니다. 거절해서 목록에서 없앨 수 있습니다.',
+  'taken': '이미 완료된 파트라서 승인하지 않았습니다. 거절해서 목록에서 없앨 수 있습니다.',
+  'reviewed': '이미 검토한 제출입니다.',
+  'wrong': '승인하거나 거절할 수 없는 입력입니다. 다시 시도해주세요.',
+} %}
+{% macro where(row) %}{% if row.challenge %}챌린지 레벨 {{ row.challenge }}{% else %}{{ row.quest or '없는 퀘스트' }}{% if row.part %} · {{ row.part }}{% endif %}{% endif %}{% endmacro %}
+{% block main %}
+<div class="title"><p><a href="/admin">관리자 첫 화면</a></p><h1>영상 제출</h1></div>
+{% if result in results %}<p class="result {{ 'wrong' if result in ('already', 'taken', 'reviewed', 'wrong') }}" role="status">{{ results[result] }}</p>{% endif %}
+<section>
+  <h2>검토 중 {{ pending|length }}</h2>
+  {% for row in pending %}
+  <article class="card review c-{{ 'red' if row.challenge else 'yellow' if row.part else 'grey' if row.type == 2 else 'green' }}">
+    <iframe src="https://www.youtube-nocookie.com/embed/{{ row.video_id }}{% if row.start %}?start={{ row.start }}{% endif %}" title="{{ row.username }} {{ row.title }}" loading="lazy" allow="fullscreen; encrypted-media" referrerpolicy="strict-origin-when-cross-origin"></iframe>
+    <div>
+      <h3>{{ row.title or '없는 레벨' }}{% if row.creator %} <small>{{ row.creator }}</small>{% endif %}</h3>
+      <p>{{ where(row) }}</p>
+      <p><a href="/admin/users/{{ row.user_id }}">{{ row.username or row.user_id }}</a> · {{ row.created_at }} · <a href="{{ row.video }}" target="_blank" rel="noopener">유튜브에서 보기</a></p>
+      {% if row.challenge %}<p>한손 클리어, 엄격 판정, 키뷰어, 손캠</p>{% else %}<p>{{ row.req[0] or '이벤트 퀘스트의 조건' }}, 엄격 판정, 키뷰어, 손캠</p>{% endif %}
+      {% if row.same_video %}<p class="warn">같은 영상으로 낸 제출이 {{ row.same_video }}개 더 있습니다.</p>{% endif %}
+      <form method="post" action="/api/admin/submissions/{{ row.id }}/approve">
+        {% if row.type == 2 %}<label>줄 경험치 <input type="number" name="exp" min="0" max="30000" required></label>{% endif %}
+        <button class="button"><b>승인{% if not row.challenge and row.type != 2 and row.exp is number %} +{{ row.exp }}{% endif %}</b></button>
+      </form>
+      <details class="remove">
+        <summary>거절</summary>
+        <form class="fields" method="post" action="/api/admin/submissions/{{ row.id }}/reject">
+          <label>이유<select name="reason" required><option value="">이유 고르기</option>{% for key, text in reasons.items() %}<option value="{{ key }}">{{ text[0] }}</option>{% endfor %}</select></label>
+          <label>설명 (유저에게 보입니다. 기타를 고르면 꼭 적어주세요)<input type="text" name="note" maxlength="255" autocomplete="off"></label>
+          <button>거절 확인</button>
+        </form>
+      </details>
+    </div>
+  </article>
+  {% else %}<p class="empty">검토할 영상이 없습니다.</p>{% endfor %}
+</section>
+<section>
+  <h2>검토한 영상</h2>
+  {% if reviewed %}
+  <ul class="records log">
+    {% for row in reviewed %}
+    <li><a href="/admin/users/{{ row.user_id }}"><b>{{ row.username or row.user_id }}</b></a>
+      <span><b class="status {{ row.status }}">{{ '승인' if row.status == 'approved' else '거절' }}</b> <a href="{{ row.video }}" target="_blank" rel="noopener">{{ row.title or '없는 레벨' }}</a> · {{ where(row) }}{% if row.status == 'rejected' %}<small>{{ [row.reason[0] if row.reason, row.note]|select|join(' ') }}</small>{% endif %}</span>
+      <small>{{ row.admin_name }}<br>{{ row.reviewed_at }}</small></li>
+    {% endfor %}
+  </ul>
+  {% else %}<p class="empty">검토한 영상이 없습니다.</p>{% endif %}
+</section>
+{% endblock %}

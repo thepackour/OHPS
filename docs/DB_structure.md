@@ -108,6 +108,33 @@
 ### created_at : TIMESTAMP
 
 
+# video_submissions
+웹사이트에서 제출한 영상. 검토한 뒤에도 지우지 않는다. level_id와 challenge 중 하나만 있다.
+### id : INT
+- PK
+### user_id : VARCHAR(255)
+### level_id : INT
+- 퀘스트 레벨. 티어 승급 영상이면 비어 있다
+### part : VARCHAR(255)
+- 합작 파트 (collab_quest_progress의 part와 같은 형식)
+- nullable
+### challenge : VARCHAR(255)
+- 챌린지 레벨 (challenge_submission의 level과 같은 형식)
+- nullable
+### video : VARCHAR(255)
+- `https://www.youtube.com/watch?v=영상ID` 형식. 시작 시각이 있으면 `&t=초`가 붙는다
+### created_at : TIMESTAMP
+- 제출한 시각. 승인하면 클리어의 created_at이 된다
+### status : VARCHAR(255)
+- pending(검토 중), approved(승인), rejected(거절)
+### reason : VARCHAR(255)
+- 거절한 이유. main/api/submissions.py의 REASONS 중 하나
+### note : VARCHAR(255)
+- 관리자가 덧붙인 설명
+### admin_id, admin_name, reviewed_at
+- 검토한 관리자와 시각
+
+
 # admin_log
 웹 관리자 페이지에서 바꾼 내용. 터미널 관리자 도구로 바꾼 것은 남지 않는다.
 ### id : INT

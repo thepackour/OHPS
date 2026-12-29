@@ -1,5 +1,5 @@
 {% extends 'base.html' %}
-{% from 'base.html' import link, stars, form_link with context %}
+{% from 'base.html' import link, stars, submit_link with context %}
 {% block title %}{{ t('퀘스트 세부 설명', 'Details in Quest') }}ㅣOHPS{% endblock %}
 {% block main %}
 <div class="title"><h1>{{ t('퀘스트 세부 설명', 'Details in Quest') }}</h1></div>
@@ -25,7 +25,7 @@
     {% else %}
     <p class="empty">{{ t('준비중', 'Preparing') }}</p>
     {% endfor %}
-    {{ form_link(links.quest_form, '파트 클리어 영상 제출', 'Part Clear Video Submission') }}
+    {% if level.rows %}{{ submit_link('?quest=%s#level-%s' % (quest.id, level.id), '파트 클리어 영상 제출', 'Part Clear Video Submission') }}{% endif %}
   </section>
   {% endfor %}
   <p class="reward"><span>{{ t('올클리어 보상', 'All Clear Reward') }}</span><b>{{ quest.exp }}<small>EXP</small></b></p>

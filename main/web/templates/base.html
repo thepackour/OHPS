@@ -4,7 +4,7 @@
 {% elif level.link_label %}<span class="chip official">{{ level.link_label }}</span>{% endif %}
 {%- endmacro %}
 {% macro stars(n) %}<span class="stars" role="img" aria-label="{{ n }}/5">{{ '★' * n }}<i>{{ '★' * (5 - n) }}</i></span>{% endmacro %}
-{% macro form_link(href, ko, en) %}<a class="button" href="{{ href }}" target="_blank" rel="noopener"><b>{{ t(ko, en) }}</b></a>{% endmacro %}
+{% macro submit_link(path, ko, en) %}<a class="button" href="{{ base }}/submit{{ path }}"><b>{{ t(ko, en) }}</b></a>{% endmacro %}
 <!DOCTYPE html>
 <html lang="{{ lang }}">
 <head>
@@ -30,7 +30,7 @@
     <a class="c-{{ color }}" href="{{ base }}{{ href }}"{% if path == href %} aria-current="page"{% endif %}>{{ t(ko, en) }}</a>
     {% endfor %}
   </nav>
-  {% if not korean_only %}<span class="lang"><a href="{{ path }}" lang="ko"{% if lang == 'ko' %} aria-current="true"{% endif %}>KO</a><a href="/en{{ path }}" lang="en"{% if lang == 'en' %} aria-current="true"{% endif %}>EN</a></span>{% endif %}
+  {% if not korean_only %}<span class="lang"><a href="{{ path }}{{ query }}" lang="ko"{% if lang == 'ko' %} aria-current="true"{% endif %}>KO</a><a href="/en{{ path }}{{ query }}" lang="en"{% if lang == 'en' %} aria-current="true"{% endif %}>EN</a></span>{% endif %}
   {% if username %}<a class="account" href="{{ base }}/register"{% if path == '/register' %} aria-current="page"{% endif %}>{{ username }}</a>
   {% else %}<a class="account" href="/api/auth/login?lang={{ 'admin' if korean_only else lang }}">{{ t('로그인', 'Login') }}</a>{% endif %}
 </div></header>

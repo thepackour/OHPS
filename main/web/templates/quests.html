@@ -1,5 +1,5 @@
 {% extends 'base.html' %}
-{% from 'base.html' import link, stars, form_link with context %}
+{% from 'base.html' import link, stars, submit_link with context %}
 {% block title %}{{ t('퀘스트', 'Quest') }}ㅣOHPS{% endblock %}
 {% macro level_list(levels) %}
 <ul class="levels">
@@ -24,7 +24,7 @@
 <div class="title">
   <h1>{{ t('퀘스트', 'Quest') }}</h1>
   <p>{{ t('특별한 주제를 가진 목표를 달성하여 한손 플레이를 재미 있게 즐기세요!', 'Enjoy one-handed play accomplishing the goals with a special theme!') }}</p>
-  {{ form_link(links.quest_form, '퀘스트 영상 제출', 'Quest Video Submission') }}
+  {{ submit_link('', '퀘스트 영상 제출', 'Quest Video Submission') }}
 </div>
 
 <section>

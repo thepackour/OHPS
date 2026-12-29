@@ -14,8 +14,6 @@ WEB_DIR = os.path.dirname(os.path.abspath(__file__))
 
 LINKS = {
     'discord': 'https://discord.com/invite/FNrUB82EYJ',
-    'quest_form': 'https://forms.gle/xKaB8prHGxnjTVFf6',
-    'tier_form': 'https://forms.gle/B1twVnyvKMU24z5c9',
 }
 
 app = FastAPI(title='OHPS', docs_url=None, redoc_url=None, openapi_url=None)
@@ -62,6 +60,19 @@ page('/register', 'register.html', lambda request: {
 }, {'Cache-Control': 'no-store'})
 
 
+def submit_context(request):
+    quest_id = request.query_params.get('quest', '')
+    context = data.get_submit(request.headers.get('cookie'), quest_id)
+    # 언어를 바꿔도 고른 퀘스트가 그대로 있게 한다
+    return {**context, 'result': request.query_params.get('result'), 'query': f'?quest={quest_id}' if context['quest'] else ''}
+
+
+page('/submit', 'submit.html', submit_context, {'Cache-Control': 'no-store'})
+page('/submit/tier', 'submit_tier.html', lambda request: {
+    **data.get_submit_tier(request.headers.get('cookie')), 'result': request.query_params.get('result'),
+}, {'Cache-Control': 'no-store'})
+
+
 def admin_page(path, template, get_context):
     """관리자 화면. 한국어만 있고, 관리자인지는 API가 확인한다"""
     def render(request: Request):
@@ -83,6 +94,7 @@ def admin_page(path, template, get_context):
 
 admin_page('/admin', 'admin/home.html', lambda request, cookie:
            data.get_admin_home(request.query_params.get('q', ''), cookie))
+admin_page('/admin/submissions', 'admin/submissions.html', lambda request, cookie: data.get_admin_submissions(cookie))
 admin_page('/admin/collab', 'admin/collab.html', lambda request, cookie: data.get_admin_collab(cookie))
 admin_page('/admin/quests', 'admin/quests.html', lambda request, cookie: data.get_admin_quests(cookie))
 admin_page('/admin/quests/{quest_id}', 'admin/quest.html', lambda request, cookie:
