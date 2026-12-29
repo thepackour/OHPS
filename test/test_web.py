@@ -1,3 +1,4 @@
+import hashlib
 import json
 import os
 import sqlite3
@@ -61,6 +62,12 @@ class WebTest(unittest.TestCase):
                     status, html = self.get(prefix + page)
                     self.assertEqual(status, 200)
                     self.assertIn(f'<html lang="{lang}">', html)
+
+    def test_css_address_has_version(self):
+        with open(os.path.join(ROOT, 'main', 'web', 'static', 'style.css'), 'rb') as f:
+            version = hashlib.sha256(f.read()).hexdigest()[:10]
+        self.assertIn(f'/static/style.css?v={version}"', self.get('/')[1])
+        self.assertEqual(self.get(f'/static/style.css?v={version}')[0], 200)
 
     def test_quests_follow_db(self):
         self.execute("UPDATE quests SET name = '<b>바뀐 이름' WHERE id = 1")

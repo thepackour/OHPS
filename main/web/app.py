@@ -1,3 +1,4 @@
+import hashlib
 import os
 
 from fastapi import FastAPI, Request
@@ -18,6 +19,10 @@ LINKS = {
 app = FastAPI(title='OHPS', docs_url=None, redoc_url=None, openapi_url=None)
 app.mount('/static', StaticFiles(directory=os.path.join(WEB_DIR, 'static')), name='static')
 templates = Jinja2Templates(directory=os.path.join(WEB_DIR, 'templates'))
+
+# 파일이 바뀌면 주소도 바뀌게 해서, 브라우저가 저장해 둔 옛 CSS를 쓰지 않게 한다
+with open(os.path.join(WEB_DIR, 'static', 'style.css'), 'rb') as f:
+    templates.env.globals['css_version'] = hashlib.sha256(f.read()).hexdigest()[:10]
 
 
 def page(path, template, get_context=lambda request: {}, headers=None):
