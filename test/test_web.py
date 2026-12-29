@@ -158,6 +158,13 @@ class WebTest(unittest.TestCase):
             self.assertIn('클리어를 추가했습니다.', html)
             self.assertNotIn('<option value="1">', html.split('올클리어 추가')[0])  # 이미 깬 레벨은 고를 수 없다
             self.assertIn('없는 레벨', html)
+            self.assertIn('<option value="3-1">', html)
+            self.assertIn('<option value="7:2-A-1">', html)
+            self.execute("INSERT INTO collab_quest_progress (level_clear_id, part, video) VALUES (3, '2-A-1', 'https://a');"
+                         "INSERT INTO level_clears (id, user_id, level_id) VALUES (3, '1', 26)")
+            self.assertIn('https://a', self.get('/admin/collab')[1])
+            self.assertNotIn('<option value="7:2-A-1">', self.get('/admin/users/1')[1])
+            self.execute('DELETE FROM collab_quest_progress')
             os.environ['ADMIN_ROLE'] = '98'
             self.assertEqual(self.get('/admin/users/1')[0], 403)
 

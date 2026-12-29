@@ -108,7 +108,22 @@ def get_admin_user(user_id, cookie):
         quest['cleared'] = quest['id'] in quests
     found['level_clears'] = [{**clear, 'title': with_link(clear)['title'] if clear['song'] else None}
                              for clear in found['level_clears']]
+    # 파트가 있는 합작 레벨은 파트를 골라서 추가한다
+    with_parts = {level['id'] for quest in found['collab'] for level in quest['levels'] if level['rows']}
+    for quest in found['quests']: quest['levels'] = [level for level in quest['levels'] if level['id'] not in with_parts]
+    cleared = {clear['level'] for clear in found['challenge_clears']}
+    found['next_tier'] = found['user']['tier'] - 1
+    found['challenges'] = [with_link(level) for level in found['challenges'].get(str(found['next_tier']), [])
+                           if level['id'] not in cleared]
+    found['challenge_clears'] = [{**clear, 'title': with_link(clear)['title'] if clear['song'] else clear['level']}
+                                 for clear in found['challenge_clears']]
     return found
+
+
+def get_admin_collab(cookie):
+    quests = _get('/admin/collab', {'Cookie': cookie or ''})
+    for quest in quests: quest['levels'] = [with_link(level) for level in quest['levels']]
+    return {'quests': quests}
 
 
 def get_track(quests):

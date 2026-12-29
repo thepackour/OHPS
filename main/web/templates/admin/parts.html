@@ -1,0 +1,11 @@
+{% macro tier(n) %}{{ {1: 'α', 2: 'β', 3: 'γ', 4: 'δ'}.get(n, n) }}{% endmacro %}
+{% macro remove(action, name, note, label='삭제', fields={}) %}
+<details class="remove">
+  <summary aria-label="{{ name }} {{ label }}">{{ label }}</summary>
+  <form method="post" action="{{ action }}">
+    <p>{{ note }}</p>
+    {% for key, value in fields.items() %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}
+    <button>{{ label }} 확인</button>
+  </form>
+</details>
+{% endmacro %}

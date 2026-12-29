@@ -78,7 +78,7 @@ def get_challenges():
     """{티어 번호: [레벨, ...]}"""
     tiers = {}
     for key, level in _load_json('challenge_levels.json').items():
-        tiers.setdefault(int(key.split('-')[0]), []).append(level)
+        tiers.setdefault(int(key.split('-')[0]), []).append({**level, 'id': key})
     return tiers
 
 

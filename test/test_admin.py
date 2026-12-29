@@ -1,6 +1,8 @@
+import io
 import json
 import os
 import unittest
+import urllib.error
 from unittest import mock
 
 from test import test_register
@@ -10,12 +12,21 @@ TIME = {'created_at': '2026-01-01T12:30'}
 
 
 class FakeDiscord(test_register.FakeDiscord):
-    roles = ['99']
+    def __init__(self):
+        super().__init__()
+        self.members.add('5')
+        self.roles, self.readonly = ['99'], False
 
     def __call__(self, request, timeout):
+        if self.readonly and request.method != 'GET':
+            raise urllib.error.HTTPError(request.full_url, 403, '', {}, io.BytesIO(b'{"code": 50013}'))
         response = super().__call__(request, timeout)
         if request.method == 'GET' and '/members/' in request.full_url:
             return test_register.Response(json.dumps({'roles': self.roles}).encode())
+        if '/roles/' in request.full_url:
+            role = request.full_url.split('/')[-1]
+            if request.method == 'PUT': self.roles.append(role)
+            else: self.roles.remove(role)
         return response
 
 
@@ -25,13 +36,13 @@ class AdminTest(test_register.ApiTest):
         from main.api import records
         self.discord = FakeDiscord()
         self.queue = []
-        for patch in (mock.patch.dict(os.environ, {'ADMIN_ROLE': '99'}),
+        for patch in (mock.patch.dict(os.environ, {'ADMIN_ROLE': '99', 'ALPHA_TIER': '31', 'BETA_TIER': '32', 'GAMMA_TIER': '33'}),
                       mock.patch('urllib.request.urlopen', self.discord),
                       mock.patch.object(records, 'read_task_queue', lambda: self.queue),
                       mock.patch.object(records, 'write_task_queue', lambda tasks: setattr(self, 'queue', tasks))):
             patch.start()
             self.addCleanup(patch.stop)
-        for table in ('level_clears', 'quest_clears', 'collab_quest_progress', 'admin_log'): self.query(f'DELETE FROM {table}')
+        for table in ('level_clears', 'quest_clears', 'collab_quest_progress', 'challenge_submission', 'admin_log'): self.query(f'DELETE FROM {table}')
         self.query("INSERT INTO users (id, username, exp) VALUES ('5', 'Player', 100), ('6', 'other', 0)")
 
     def post(self, path, **form): return self.request('POST', f'/api/admin/users/5{path}', form)[1].split('result=')[-1]
@@ -110,12 +121,78 @@ class AdminTest(test_register.ApiTest):
 
     def test_deletes_collab_progress(self):
         self.login()
-        self.clear(26)
+        self.part('2-A-3')
         clear = self.ids('level_clears')[0]
-        self.query(f"INSERT INTO collab_quest_progress (level_clear_id, part, video) VALUES ({clear}, '2-A-3', '')")
-        self.assertEqual(json.loads(self.request('GET', '/api/admin/users/5')[1])['level_clears'][0]['parts'], 1)
+        self.assertEqual(json.loads(self.request('GET', '/api/admin/users/5')[1])['level_clears'][0]['parts'], '2-A-3')
         self.post(f'/level-clears/{clear}/delete')
         self.assertEqual(self.query('SELECT * FROM collab_quest_progress'), [])
+
+    def part(self, part, quest=7, video='https://youtu.be/x'):
+        return self.post('/parts', part=f'{quest}:{part}', video=video, **TIME)
+
+    def test_collab_part(self):
+        self.login()
+        self.assertEqual(self.part('2-A-3'), 'added')
+        exp = self.exp()
+        self.assertGreater(exp, 100)
+        self.assertEqual([task['type'] for task in self.queue], ['level clear'])
+        self.assertEqual(self.part('2-A-4'), 'already')  # 레벨마다 한 파트만 할 수 있다
+        self.assertIn('taken', self.request('POST', '/api/admin/users/6/parts', {'part': '7:2-A-3', 'video': 'https://a', **TIME})[1])
+        for wrong in ({'part': '2-A-11'}, {'part': '9-A-1'}, {'part': '3-A-1', 'quest': 1}, {'part': ''},
+                      {'part': '3-A-1', 'video': 'javascript:alert(1)'}):
+            self.assertEqual(self.part(**wrong), 'wrong', wrong)
+        self.assertEqual(self.exp(), exp)
+
+        # 파트 없이 있던 레벨 클리어에는 파트만 채운다
+        progress = self.ids('collab_quest_progress')[0]
+        self.assertEqual(self.request('POST', f'/api/admin/collab/{progress}/delete')[1], '/admin/collab?result=deleted')
+        self.assertEqual(self.part('2-A-4'), 'part-only')
+        self.assertEqual((self.exp(), len(self.queue)), (exp, 1))
+        tile = json.loads(self.request('GET', '/api/admin/collab')[1])[0]['levels'][1]['rows'][0]['tiles'][3]
+        self.assertEqual((tile['done'], tile['progress'][0]['username']), (True, 'Player'))
+
+    def test_collab_reset(self):
+        self.login()
+        def reset(): return self.request('POST', '/api/admin/collab/reset', {'quest_id': 7, 'row': '3-A'})[1].split('=')[-1]
+        self.part('3-A-1')
+        self.query("INSERT INTO collab_quest_progress (level_clear_id, part, video) SELECT 1000, '3-B-1', ''")
+        self.query("INSERT INTO level_clears (id, user_id, level_id) SELECT 1000, '6', level_id FROM level_clears")
+        self.assertEqual(reset(), 'wrong')  # 아직 다 모이지 않았다
+        for k in range(2, 6): self.query(f"INSERT INTO collab_quest_progress (level_clear_id, part, video) VALUES (1000, '3-A-{k}', '')")
+        self.assertEqual(reset(), 'reset')
+        self.assertEqual(self.query('SELECT part FROM collab_quest_progress'), [('3-B-1',)])
+        self.assertEqual(len(self.ids('level_clears')), 2)
+
+    def tier(self): return self.query("SELECT tier FROM users WHERE id = '5'")[0][0]
+    def challenge(self, level): return self.post('/challenge-clears', level=level, **TIME)
+
+    def test_challenge_and_tier(self):
+        self.login()
+        self.discord.roles.append('30')
+        self.assertEqual([self.challenge('2-1'), self.challenge('4-1'), self.challenge('')], ['wrong'] * 3)
+        self.assertEqual([self.challenge(f'3-{n}') for n in (1, 1, 2, 3, 4, 5)],
+                         ['added', 'already', 'added', 'added', 'added', 'tier-up'])
+        self.assertEqual((self.tier(), self.discord.roles), (3, ['99', '33']))
+        self.assertEqual([task['type'] for task in self.queue], ['challenge clear'] * 5 + ['tier up'])
+        self.assertEqual(self.queue[-1]['tier'], 3)
+        self.assertEqual(self.challenge('2-1'), 'added')
+        clears = self.ids('challenge_submission')
+        self.assertEqual(self.post(f'/challenge-clears/{clears[-1]}/delete'), 'deleted-challenge')
+        self.assertEqual(self.post(f'/challenge-clears/{clears[0]}/delete'), 'tier-down')
+        self.assertEqual((self.tier(), self.discord.roles, len(self.queue)), (4, ['99', '30'], 7))
+        self.assertEqual(self.post(f'/challenge-clears/{clears[1]}/delete'), 'deleted-challenge')
+
+    def test_edit_tier(self):
+        self.login()
+        for tier in ('0', '5', ''): self.assertEqual(self.post('/tier', tier=tier), 'wrong')
+        # 역할을 바꾸지 못해도 티어는 저장하고, 다시 누르면 역할을 맞춘다
+        self.discord.readonly = True
+        self.assertEqual(self.post('/tier', tier=2), 'role-error')
+        self.assertEqual((self.tier(), self.discord.roles), (2, ['99']))
+        self.discord.readonly = False
+        self.assertEqual(self.post('/tier', tier=2), 'tier')
+        self.assertEqual(self.discord.roles, ['99', '32'])
+        self.assertEqual(self.query('SELECT detail FROM admin_log'), [('티어 4 → 2',)])
 
     def test_wrong_input(self):
         self.login()
