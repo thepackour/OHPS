@@ -7,7 +7,7 @@ sublumen 서버의 하위 서비스로, `~/sublumen/ohps/` 폴더만 쓴다. 네
 | 컨테이너 | 하는 일 | 주소 |
 |---|---|---|
 | `ohps-bot` | 디스코드 봇. DB를 만들고 쓴다 | 없음 |
-| `ohps-api` | DB를 읽어 JSON으로 주고, 디스코드 로그인과 유저 등록을 처리한다 | `https://ohps.sublumen.xyz/api/` |
+| `ohps-api` | DB를 읽어 JSON으로 주고, 디스코드 로그인과 유저 등록, 관리자 페이지의 요청을 처리한다 | `https://ohps.sublumen.xyz/api/` |
 | `ohps-web` | API에서 정보를 받아 화면을 만든다 | `https://ohps.sublumen.xyz` |
 | `ohps-status` | 나머지 셋이 정상인지 1분마다 확인하고 봇 프로필 이미지를 바꾼다 | 없음 |
 
@@ -41,6 +41,8 @@ chmod 600 ~/sublumen/ohps/.env
 ```
 
 웹사이트의 디스코드 로그인에는 [디스코드 개발자 포털](https://discord.com/developers/applications)에서 봇 애플리케이션의 OAuth2 메뉴를 쓴다. Redirects에 `https://ohps.sublumen.xyz/api/auth/callback`을 추가하고, Client ID와 Client Secret을 `.env`에 넣는다. Client Secret을 바꾸면 로그인한 유저는 모두 다시 로그인해야 한다.
+
+`ADMIN_ROLE`에는 관리자 페이지에 들어갈 수 있는 디스코드 역할의 ID를 넣는다. 비워 두면 아무도 들어갈 수 없다.
 
 이 계정은 `sudo` 없이 `docker ps`가 실행되어야 한다.
 
@@ -94,6 +96,14 @@ Actions > Deploy > Run workflow를 누르거나 `main`에 병합한다. 같은 �
 | 상태 확인 로그 | `docker compose logs -f --tail 100 ohps-status` |
 | `.env` 수정 후 적용 | `docker compose up -d` |
 | 백업 | `docker compose exec ohps-bot python -c "import sqlite3; sqlite3.connect('/data/ohps.db').backup(sqlite3.connect('/data/backup.db'))"` 후 `docker compose cp ohps-bot:/data/backup.db .` |
+
+### 웹 관리자 페이지
+
+`https://ohps.sublumen.xyz/admin`에 디스코드로 로그인해서 쓴다. 유저의 경험치와 타법을 고치고, 레벨 클리어와 올클리어를 추가하거나 삭제한다. 바꾼 내용은 `admin_log` 테이블에 남고 첫 화면에 최근 30개가 나온다.
+
+- `ADMIN_ROLE` 역할이 있는 사람만 들어갈 수 있다. 요청할 때마다 확인하므로 역할을 빼면 바로 막힌다.
+- 클리어를 추가하면 경험치가 오르고 디스코드에 알림이 올라간다. 삭제하면 경험치만 되돌리고, 이미 올라간 알림은 남는다.
+- 나머지(챌린지, 합작, 퀘스트와 레벨, 점검)는 아직 터미널의 관리자 도구로 한다.
 
 ### 봇 프로필 이미지
 

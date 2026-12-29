@@ -1,5 +1,7 @@
+import datetime
 import hashlib
 import os
+import urllib.error
 
 from fastapi import FastAPI, Request
 from fastapi.responses import HTMLResponse
@@ -58,6 +60,30 @@ page('/tiers', 'tiers.html', lambda request: {'challenges': data.get_challenges(
 page('/register', 'register.html', lambda request: {
     'me': data.get_me(request.headers.get('cookie')), 'result': request.query_params.get('result'),
 }, {'Cache-Control': 'no-store'})
+
+
+def admin_page(path, template, get_context):
+    """관리자 화면. 한국어만 있고, 관리자인지는 API가 확인한다"""
+    def render(request: Request):
+        cookie = request.headers.get('cookie')
+        status, context = 200, {}
+        try: context = get_context(request, cookie)
+        except urllib.error.HTTPError as e:
+            with e: status = e.code
+            if status not in (401, 403, 404): raise
+        return templates.TemplateResponse(request, template if status == 200 else 'admin/denied.html', {
+            'lang': 'ko', 't': lambda ko, en: ko, 'path': '/admin', 'base': '', 'links': LINKS, 'korean_only': True,
+            'username': data.get_username(cookie), 'status': status, 'result': request.query_params.get('result'),
+            'now': datetime.datetime.now().strftime('%Y-%m-%dT%H:%M'), **context,
+        }, status_code=status, headers={'Cache-Control': 'no-store'})
+
+    app.get(path, response_class=HTMLResponse)(render)
+
+
+admin_page('/admin', 'admin/home.html', lambda request, cookie:
+           data.get_admin_home(request.query_params.get('q', ''), cookie))
+admin_page('/admin/users/{user_id}', 'admin/user.html', lambda request, cookie:
+           data.get_admin_user(request.path_params['user_id'], cookie))
 
 
 @app.get('/health')

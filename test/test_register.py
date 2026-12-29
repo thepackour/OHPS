@@ -38,7 +38,7 @@ class FakeDiscord:
         raise urllib.error.HTTPError(request.full_url, 404, '', {}, io.BytesIO(b'{"code": 10007}'))
 
 
-class RegisterTest(unittest.TestCase):
+class ApiTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         tmp = tempfile.TemporaryDirectory()
@@ -93,6 +93,8 @@ class RegisterTest(unittest.TestCase):
 
     def me(self): return json.loads(self.request('GET', '/api/me')[1])
 
+
+class RegisterTest(ApiTest):
     def test_login(self):
         self.assertIsNone(self.me())
         self.assertEqual(self.login('en'), (303, '/en/register'))

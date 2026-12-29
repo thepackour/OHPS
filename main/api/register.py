@@ -20,9 +20,14 @@ router = APIRouter(prefix='/api')
 
 
 def back(lang, result=None):
-    """등록 화면으로 돌아간다. result는 화면에 보여줄 결과다"""
+    """등록 화면으로 돌아간다. lang이 admin이면 관리자 화면이다. result는 화면에 보여줄 결과다"""
+    if lang == 'admin': return RedirectResponse('/admin', status_code=303)
     path = ('/en' if lang == 'en' else '') + '/register' + (f'?result={result}' if result else '')
     return RedirectResponse(path, status_code=303)
+
+
+def clean_details(form):
+    return {key: form.get(key, '').replace('\r\n', '\n').strip() or None for key in MAX_LENGTH}
 
 
 async def read_form(request: Request):
@@ -89,7 +94,7 @@ def register(request: Request, form: dict = Depends(read_form)):
     user = session.read(request, 'user')
     if not user: return back(lang)
 
-    details = {key: form.get(key, '').replace('\r\n', '\n').strip() or None for key in MAX_LENGTH}
+    details = clean_details(form)
     for key, value in details.items():
         if value is None and key not in OPTIONAL or value and len(value) > MAX_LENGTH[key]: return back(lang, 'wrong')
 

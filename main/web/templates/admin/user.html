@@ -1,0 +1,90 @@
+{% extends 'base.html' %}
+{% from 'admin/tier.html' import tier %}
+{% block title %}{{ user.username }}ㅣOHPS{% endblock %}
+{% set results = {
+  'added': '클리어를 추가했습니다. 잠시 뒤 디스코드에 알림이 올라갑니다.',
+  'added-all': '클리어를 추가했습니다. 퀘스트의 레벨을 모두 깨서 올클리어도 추가했습니다.',
+  'deleted': '클리어를 삭제하고 경험치를 되돌렸습니다.',
+  'deleted-all': '클리어를 삭제하고 경험치를 되돌렸습니다. 조건이 깨진 올클리어도 삭제했습니다.',
+  'edited': '수정했습니다.',
+  'already': '이미 있는 클리어라서 추가하지 않았습니다.',
+  'changed': '화면을 연 뒤에 경험치가 바뀌어 수정하지 않았습니다. 지금 값을 확인하고 다시 시도해주세요.',
+  'wrong': '잘못된 입력입니다. 다시 시도해주세요.',
+} %}
+{% macro remove(kind, clear, name, note) %}
+<details class="remove">
+  <summary aria-label="{{ name }} 삭제">삭제</summary>
+  <form method="post" action="/api/admin/users/{{ user.id }}/{{ kind }}/{{ clear.id }}/delete">
+    <p>{% if clear.exp is number %}경험치 {{ clear.exp }}만큼 되돌립니다. {% endif %}{{ note }}</p>
+    <button>삭제 확인</button>
+  </form>
+</details>
+{% endmacro %}
+{% macro field(name, label, options=[]) %}
+<label>{{ label }}<input type="text" name="{{ name }}" value="{{ user[name] or '' }}" maxlength="255" autocomplete="off"{% if options %} list="{{ name }}"{% endif %}></label>
+{% if options %}<datalist id="{{ name }}">{% for option in options %}<option value="{{ option }}">{% endfor %}</datalist>{% endif %}
+{% endmacro %}
+{% block main %}
+<div class="title">
+  <p><a href="/admin">유저 목록</a></p>
+  <h1>{{ user.username }}</h1>
+  <p>{{ user.level }} Level · {{ user.exp }} EXP · {{ tier(user.tier) }} · {{ user.id }}</p>
+</div>
+{% if result in results %}<p class="result {{ 'wrong' if result in ('already', 'changed', 'wrong') }}" role="status">{{ results[result] }}</p>{% endif %}
+
+<section class="admin-forms">
+  <form class="card c-green fields" method="post" action="/api/admin/users/{{ user.id }}/level-clears">
+    <h2>레벨 클리어 추가</h2>
+    <label>레벨<select name="level_id" required>
+      <option value="">레벨 고르기</option>
+      {% for quest in quests if quest.levels %}
+      <optgroup label="{{ quest.name }}">{% for level in quest.levels %}<option value="{{ level.id }}">{{ level.title }} ({{ level.creator }}) +{{ level.exp }}</option>{% endfor %}</optgroup>
+      {% endfor %}
+    </select></label>
+    <label>제출 시각<input type="datetime-local" name="created_at" value="{{ now }}" required></label>
+    <button class="button"><b>추가</b></button>
+  </form>
+  <form class="card c-yellow fields" method="post" action="/api/admin/users/{{ user.id }}/quest-clears">
+    <h2>올클리어 추가</h2>
+    <label>퀘스트<select name="quest_id" required>
+      <option value="">퀘스트 고르기</option>
+      {% for quest in quests if not quest.cleared %}<option value="{{ quest.id }}">{{ quest.name }} +{{ quest.exp }}</option>{% endfor %}
+    </select></label>
+    <label>제출 시각<input type="datetime-local" name="created_at" value="{{ now }}" required></label>
+    <button class="button"><b>추가</b></button>
+  </form>
+</section>
+
+<section>
+  <h2>레벨 클리어</h2>
+  {% if level_clears %}
+  <ul class="records clears">
+    {% for clear in level_clears %}
+    <li><span><b>{{ clear.title or '없는 레벨' }}</b><small>{{ clear.quest or '없는 퀘스트' }}</small></span><small>{{ clear.created_at }}</small><span>{{ clear.exp if clear.exp is not none else 0 }} EXP</span>
+      {{ remove('level-clears', clear, clear.title, '올클리어 조건이 깨지면 올클리어도 삭제합니다.' + (' 합작 파트 진행도 %d개도 함께 삭제합니다.' % clear.parts if clear.parts else '')) }}</li>
+    {% endfor %}
+  </ul>
+  {% else %}<p class="empty">레벨 클리어가 없습니다.</p>{% endif %}
+</section>
+<section>
+  <h2>올클리어</h2>
+  {% if quest_clears %}
+  <ul class="records clears">
+    {% for clear in quest_clears %}
+    <li><span><b>{{ clear.quest or '없는 퀘스트' }}</b></span><small>{{ clear.created_at }}</small><span>{{ clear.exp if clear.exp is not none else 0 }} EXP</span>{{ remove('quest-clears', clear, clear.quest, '') }}</li>
+    {% endfor %}
+  </ul>
+  {% else %}<p class="empty">올클리어가 없습니다.</p>{% endif %}
+</section>
+
+<form class="card c-purple fields" method="post" action="/api/admin/users/{{ user.id }}">
+  <h2>유저 수정</h2>
+  <input type="hidden" name="exp_before" value="{{ user.exp }}">
+  <label>경험치<input type="number" name="exp" value="{{ user.exp }}" min="0" max="999999999999" required></label>
+  {{ field('main_hand', '사용하는 손', ['Left', 'Right']) }}
+  {{ field('multi_input_direction', '계단 방향', ['L to R', 'R to L']) }}
+  {{ field('number_of_keys', '사용하는 키') }}
+  <label>기타 세부사항<textarea name="details" maxlength="1023" rows="4">{{ user.details or '' }}</textarea></label>
+  <button class="button"><b>수정</b></button>
+</form>
+{% endblock %}

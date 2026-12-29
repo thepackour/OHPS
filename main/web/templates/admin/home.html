@@ -1,0 +1,29 @@
+{% extends 'base.html' %}
+{% from 'admin/tier.html' import tier %}
+{% block title %}관리자ㅣOHPS{% endblock %}
+{% block main %}
+<div class="title"><h1>관리자</h1></div>
+<section>
+  <div class="heading">
+    <h2>유저</h2>
+    <form class="filter" action="/admin" role="search"><input type="search" name="q" value="{{ q }}" placeholder="이름, 디스코드 ID" aria-label="이름, 디스코드 ID"></form>
+  </div>
+  {% if users %}
+  <ul class="records">
+    {% for user in users %}
+    <li><a href="/admin/users/{{ user.id }}"><b>{{ user.username }}</b><small>{{ user.id }}</small></a><span>{{ tier(user.tier) }}</span><span>{{ user.level }} Level</span><span>{{ user.exp }} EXP</span></li>
+    {% endfor %}
+  </ul>
+  {% else %}<p class="empty">유저가 없습니다.</p>{% endif %}
+</section>
+<section>
+  <h2>변경 기록</h2>
+  {% if log %}
+  <ul class="records log">
+    {% for entry in log %}
+    <li><a href="/admin/users/{{ entry.user_id }}"><b>{{ entry.username or entry.user_id }}</b></a><span>{{ entry.detail }}</span><small>{{ entry.admin_name }}<br>{{ entry.created_at }}</small></li>
+    {% endfor %}
+  </ul>
+  {% else %}<p class="empty">변경 기록이 없습니다.</p>{% endif %}
+</section>
+{% endblock %}

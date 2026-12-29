@@ -3,6 +3,7 @@ import json
 import math
 import os
 import re
+import urllib.parse
 import urllib.request
 
 API_URL = os.getenv('OHPS_API_URL') or 'http://127.0.0.1:8001'
@@ -89,6 +90,27 @@ def get_me(cookie):
     return _get('/me', {'Cookie': cookie}) if cookie else None
 
 
+def get_admin_home(q, cookie):
+    """관리자 첫 화면의 유저 목록과 변경 기록"""
+    home = _get('/admin?' + urllib.parse.urlencode({'q': q}), {'Cookie': cookie or ''})
+    for user in home['users']: user['level'] = level_of(user['exp'] or 0)
+    return {**home, 'q': q}
+
+
+def get_admin_user(user_id, cookie):
+    """관리자가 볼 유저 한 명. quests에는 아직 깨지 않아 추가할 수 있는 레벨과 올클리어만 남긴다"""
+    found = _get(f"/admin/users/{urllib.parse.quote(user_id, safe='')}", {'Cookie': cookie or ''})
+    found['user']['level'] = level_of(found['user']['exp'] or 0)
+    levels = {clear['level_id'] for clear in found['level_clears']}
+    quests = {clear['quest_id'] for clear in found['quest_clears']}
+    for quest in found['quests']:
+        quest['levels'] = [with_link(level) for level in quest['levels'] if level['id'] not in levels]
+        quest['cleared'] = quest['id'] in quests
+    found['level_clears'] = [{**clear, 'title': with_link(clear)['title'] if clear['song'] else None}
+                             for clear in found['level_clears']]
+    return found
+
+
 def get_track(quests):
     """퀘스트마다 있는 채보(charts.json)를 앞 채보가 끝난 자리에 이어 붙인다.
 
@@ -153,3 +175,8 @@ def _midspin(before, center):
 def min_exp(level):
     # main.calc.minEXP와 같은 값. 웹 컨테이너가 numpy를 불러오지 않도록 따로 둔다
     return math.ceil((1.2 ** level - 1.2) / 0.012)
+
+
+def level_of(exp):
+    # main.calc.EXPtoLevel과 같은 값
+    return int(math.log(0.012 * exp + 1.2) / math.log(1.2))
