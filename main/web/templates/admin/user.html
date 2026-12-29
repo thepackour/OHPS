@@ -1,5 +1,5 @@
 {% extends 'base.html' %}
-{% from 'admin/tier.html' import tier %}
+{% from 'admin/parts.html' import tier, remove %}
 {% block title %}{{ user.username }}ㅣOHPS{% endblock %}
 {% set results = {
   'added': '클리어를 추가했습니다. 잠시 뒤 디스코드에 알림이 올라갑니다.',
@@ -7,18 +7,19 @@
   'deleted': '클리어를 삭제하고 경험치를 되돌렸습니다.',
   'deleted-all': '클리어를 삭제하고 경험치를 되돌렸습니다. 조건이 깨진 올클리어도 삭제했습니다.',
   'edited': '수정했습니다.',
+  'part-only': '이미 레벨 클리어가 있어서 파트 진행도만 추가했습니다. 경험치는 그대로입니다.',
+  'tier-up': '클리어를 추가하고 티어를 올렸습니다. 디스코드 역할도 바꿨습니다.',
+  'tier-down': '클리어를 삭제했습니다. 승급 조건이 깨져 티어와 디스코드 역할도 되돌렸습니다.',
+  'deleted-challenge': '클리어를 삭제했습니다.',
+  'tier': '티어와 디스코드 역할을 바꿨습니다.',
+  'role-error': '티어는 저장했지만 디스코드 역할을 바꾸지 못했습니다. 아래의 티어 수정을 다시 눌러주세요.',
+  'taken': '이미 완료된 파트라서 추가하지 않았습니다.',
   'already': '이미 있는 클리어라서 추가하지 않았습니다.',
   'changed': '화면을 연 뒤에 경험치가 바뀌어 수정하지 않았습니다. 지금 값을 확인하고 다시 시도해주세요.',
   'wrong': '잘못된 입력입니다. 다시 시도해주세요.',
 } %}
-{% macro remove(kind, clear, name, note) %}
-<details class="remove">
-  <summary aria-label="{{ name }} 삭제">삭제</summary>
-  <form method="post" action="/api/admin/users/{{ user.id }}/{{ kind }}/{{ clear.id }}/delete">
-    <p>{% if clear.exp is number %}경험치 {{ clear.exp }}만큼 되돌립니다. {% endif %}{{ note }}</p>
-    <button>삭제 확인</button>
-  </form>
-</details>
+{% macro remove_clear(kind, clear, name, note) %}
+{{ remove('/api/admin/users/%s/%s/%s/delete' % (user.id, kind, clear.id), name, ('경험치 %s만큼 되돌립니다. ' % clear.exp if clear.exp is number else '') + note) }}
 {% endmacro %}
 {% macro field(name, label, options=[]) %}
 <label>{{ label }}<input type="text" name="{{ name }}" value="{{ user[name] or '' }}" maxlength="255" autocomplete="off"{% if options %} list="{{ name }}"{% endif %}></label>
@@ -30,7 +31,7 @@
   <h1>{{ user.username }}</h1>
   <p>{{ user.level }} Level · {{ user.exp }} EXP · {{ tier(user.tier) }} · {{ user.id }}</p>
 </div>
-{% if result in results %}<p class="result {{ 'wrong' if result in ('already', 'changed', 'wrong') }}" role="status">{{ results[result] }}</p>{% endif %}
+{% if result in results %}<p class="result {{ 'wrong' if result in ('already', 'taken', 'changed', 'wrong', 'role-error') }}" role="status">{{ results[result] }}</p>{% endif %}
 
 <section class="admin-forms">
   <form class="card c-green fields" method="post" action="/api/admin/users/{{ user.id }}/level-clears">
@@ -53,6 +54,29 @@
     <label>제출 시각<input type="datetime-local" name="created_at" value="{{ now }}" required></label>
     <button class="button"><b>추가</b></button>
   </form>
+  <form class="card c-red fields" method="post" action="/api/admin/users/{{ user.id }}/challenge-clears">
+    <h2>챌린지 클리어 추가</h2>
+    {% if challenges %}
+    <label>챌린지 레벨<select name="level" required>
+      <option value="">{{ tier(next_tier) }} 티어 레벨 고르기</option>
+      {% for level in challenges %}<option value="{{ level.id }}">{{ level.id }} {{ level.title }}</option>{% endfor %}
+    </select></label>
+    <label>제출 시각<input type="datetime-local" name="created_at" value="{{ now }}" required></label>
+    <button class="button"><b>추가</b></button>
+    {% else %}<p>추가할 챌린지 레벨이 없습니다.</p>{% endif %}
+  </form>
+  <form class="card c-blue fields" method="post" action="/api/admin/users/{{ user.id }}/parts">
+    <h2>합작 파트 추가</h2>
+    <label>파트<select name="part" required>
+      <option value="">파트 고르기</option>
+      {% for quest in collab %}{% for level in quest.levels %}{% set n = loop.index %}{% if level.rows %}
+      <optgroup label="{{ quest.name }}ㅣ{{ level.song }}">{% for row in level.rows %}{% for tile in row.tiles if not tile.done %}{% set part = '%s-%s-%s' % (n, row.name, row.tiles.index(tile) + 1) %}<option value="{{ quest.id }}:{{ part }}">{{ part }} ({{ tile.start }} ~ {{ tile.end }})</option>{% endfor %}{% endfor %}</optgroup>
+      {% endif %}{% endfor %}{% endfor %}
+    </select></label>
+    <label>영상 주소<input type="text" name="video" inputmode="url" placeholder="https://" maxlength="255" autocomplete="off" required></label>
+    <label>제출 시각<input type="datetime-local" name="created_at" value="{{ now }}" required></label>
+    <button class="button"><b>추가</b></button>
+  </form>
 </section>
 
 <section>
@@ -60,8 +84,8 @@
   {% if level_clears %}
   <ul class="records clears">
     {% for clear in level_clears %}
-    <li><span><b>{{ clear.title or '없는 레벨' }}</b><small>{{ clear.quest or '없는 퀘스트' }}</small></span><small>{{ clear.created_at }}</small><span>{{ clear.exp if clear.exp is not none else 0 }} EXP</span>
-      {{ remove('level-clears', clear, clear.title, '올클리어 조건이 깨지면 올클리어도 삭제합니다.' + (' 합작 파트 진행도 %d개도 함께 삭제합니다.' % clear.parts if clear.parts else '')) }}</li>
+    <li><span><b>{{ clear.title or '없는 레벨' }}</b><small>{{ clear.quest or '없는 퀘스트' }}{% if clear.parts %} · {{ clear.parts }}{% endif %}</small></span><small>{{ clear.created_at }}</small><span>{{ clear.exp if clear.exp is not none else 0 }} EXP</span>
+      {{ remove_clear('level-clears', clear, clear.title, '올클리어 조건이 깨지면 올클리어도 삭제합니다.' + (' 합작 파트 진행도 %s도 함께 삭제합니다.' % clear.parts if clear.parts else '')) }}</li>
     {% endfor %}
   </ul>
   {% else %}<p class="empty">레벨 클리어가 없습니다.</p>{% endif %}
@@ -71,11 +95,27 @@
   {% if quest_clears %}
   <ul class="records clears">
     {% for clear in quest_clears %}
-    <li><span><b>{{ clear.quest or '없는 퀘스트' }}</b></span><small>{{ clear.created_at }}</small><span>{{ clear.exp if clear.exp is not none else 0 }} EXP</span>{{ remove('quest-clears', clear, clear.quest, '') }}</li>
+    <li><span><b>{{ clear.quest or '없는 퀘스트' }}</b></span><small>{{ clear.created_at }}</small><span>{{ clear.exp if clear.exp is not none else 0 }} EXP</span>{{ remove_clear('quest-clears', clear, clear.quest, '') }}</li>
     {% endfor %}
   </ul>
   {% else %}<p class="empty">올클리어가 없습니다.</p>{% endif %}
 </section>
+<section>
+  <h2>챌린지 클리어</h2>
+  {% if challenge_clears %}
+  <ul class="records clears">
+    {% for clear in challenge_clears %}
+    <li><span><b>{{ clear.title }}</b></span><small>{{ clear.created_at }}</small><span>{{ clear.level }}</span>{{ remove_clear('challenge-clears', clear, clear.title, '승급 조건이 깨지면 티어와 디스코드 역할도 한 단계 내립니다.') }}</li>
+    {% endfor %}
+  </ul>
+  {% else %}<p class="empty">챌린지 클리어가 없습니다.</p>{% endif %}
+</section>
+
+<form class="card c-orange fields" method="post" action="/api/admin/users/{{ user.id }}/tier">
+  <h2>티어 수정</h2>
+  <label>티어 (디스코드 역할도 함께 바뀝니다)<select name="tier">{% for n in (1, 2, 3, 4) %}<option value="{{ n }}"{% if n == user.tier %} selected{% endif %}>Tier {{ n }}ㅣ{{ tier(n) }}</option>{% endfor %}</select></label>
+  <button class="button"><b>수정</b></button>
+</form>
 
 <form class="card c-purple fields" method="post" action="/api/admin/users/{{ user.id }}">
   <h2>유저 수정</h2>

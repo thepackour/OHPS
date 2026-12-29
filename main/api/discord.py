@@ -79,6 +79,16 @@ def give_delta_tier(user_id):
     _call_member('PUT', user_id, f"/roles/{os.environ['DELTA_TIER']}")
 
 
+def set_tier(user_id, tier):
+    """티어 역할을 하나만 남긴다. 서버에 없는 유저면 NotMember"""
+    tiers = [os.environ[name] for name in ('ALPHA_TIER', 'BETA_TIER', 'GAMMA_TIER', 'DELTA_TIER')]
+    target, roles = tiers[tier - 1], get_roles(user_id)
+    # 새 역할을 먼저 줘서, 도중에 실패해도 티어 역할이 하나도 없는 때가 없게 한다
+    if target not in roles: _call_member('PUT', user_id, f'/roles/{target}')
+    for role in tiers:
+        if role != target and role in roles: _call_member('DELETE', user_id, f'/roles/{role}')
+
+
 def set_avatar(png):
     image = 'data:image/png;base64,' + base64.b64encode(png).decode()
     _call('PATCH', '/users/@me', f"Bot {os.environ['OHPS_TOKEN']}", data={'avatar': image})

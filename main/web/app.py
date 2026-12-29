@@ -82,6 +82,7 @@ def admin_page(path, template, get_context):
 
 admin_page('/admin', 'admin/home.html', lambda request, cookie:
            data.get_admin_home(request.query_params.get('q', ''), cookie))
+admin_page('/admin/collab', 'admin/collab.html', lambda request, cookie: data.get_admin_collab(cookie))
 admin_page('/admin/users/{user_id}', 'admin/user.html', lambda request, cookie:
            data.get_admin_user(request.path_params['user_id'], cookie))
 

@@ -1,0 +1,27 @@
+{% extends 'base.html' %}
+{% from 'admin/parts.html' import remove %}
+{% block title %}합작 진행도ㅣOHPS{% endblock %}
+{% set results = {
+  'deleted': '파트를 삭제했습니다. 레벨 클리어와 경험치는 그대로입니다.',
+  'reset': '진행도를 리셋했습니다. 레벨 클리어와 경험치는 그대로입니다.',
+  'wrong': '잘못된 입력입니다. 다시 시도해주세요.',
+} %}
+{% block main %}
+<div class="title"><p><a href="/admin">유저 목록</a></p><h1>합작 진행도</h1></div>
+{% if result in results %}<p class="result {{ 'wrong' if result == 'wrong' }}" role="status">{{ results[result] }}</p>{% endif %}
+{% for quest in quests %}{% for level in quest.levels %}{% set n = loop.index %}{% if level.rows %}
+<section>
+  <div class="heading"><h2>{{ level.title }}</h2><p>{{ quest.name }}</p></div>
+  <ul class="records clears">
+    {% for row in level.rows %}
+    <li><span><b>{{ n }}-{{ row.name }}</b></span><small></small><span>{{ row.done }}/{{ row.tiles|length }}</span>
+      {% if row.done == row.tiles|length %}{{ remove('/api/admin/collab/reset', n ~ '-' ~ row.name, '이 행의 진행도를 모두 비웁니다. 완성본 영상을 올린 뒤에 하세요.', '리셋', {'quest_id': quest.id, 'row': n ~ '-' ~ row.name}) }}{% endif %}</li>
+    {% for tile in row.tiles %}{% set k = loop.index %}{% for part in tile.progress %}
+    <li><span><a href="/admin/users/{{ part.user_id }}"><b>{{ part.username or part.user_id }}</b></a><small>{{ part.part }}{% if part.video.startswith(('https://', 'http://')) %} · <a href="{{ part.video }}" target="_blank" rel="noopener">영상</a>{% endif %}</small></span><small>{{ part.created_at }}</small><span></span>
+      {{ remove('/api/admin/collab/%s/delete' % part.id, part.part, '파트를 완료 전으로 되돌립니다.') }}</li>
+    {% endfor %}{% endfor %}
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}{% endfor %}{% endfor %}
+{% endblock %}
