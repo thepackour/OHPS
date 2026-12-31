@@ -5,7 +5,7 @@ import urllib.parse
 
 from fastapi import APIRouter, Depends, Request
 
-from main.api import data, records, session
+from main.api import data, records, session, uploads
 from main.api.register import back, read_form
 
 # 거절한 이유. 화면의 문구는 main/web/data.py에 있다
@@ -79,9 +79,18 @@ def _find_target(con, user, target):
     return level_id, part, None
 
 
-def _submit(user_id, target, video, boxes):
-    video = clean_video(video)
-    if not video: return 'wrong-video'
+def _submit(user_id, target, video, upload, boxes):
+    """유튜브 링크와 올려 둔 파일 중 하나만 받는다"""
+    if video and upload: return 'wrong'
+    part_path = file = None
+    if upload:
+        found = uploads.check(user_id, upload)
+        if not found: return 'wrong-file'
+        part_path, file = found
+        video = ''
+    else:
+        video = clean_video(video)
+        if not video: return 'wrong-video'
     try: boxes = [clean_box(box) for box in boxes]
     except ValueError: return 'wrong'
     with records._transaction() as (con, _):
@@ -93,8 +102,9 @@ def _submit(user_id, target, video, boxes):
         pending = con.execute("SELECT level_id, challenge FROM video_submissions WHERE user_id = ? AND status = 'pending'", (user_id,)).fetchall()
         if (level_id, challenge) in [tuple(row) for row in pending]: return 'already'
         if len(pending) >= MAX_PENDING: return 'error'
-        con.execute('INSERT INTO video_submissions (user_id, level_id, part, challenge, video, created_at, keyviewer, handcam) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-                    (user_id, level_id, part, challenge, video, datetime.datetime.now().strftime(records.TIME_FORMAT), *boxes))
+        con.execute('INSERT INTO video_submissions (user_id, level_id, part, challenge, video, file, created_at, keyviewer, handcam) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+                    (user_id, level_id, part, challenge, video, file, datetime.datetime.now().strftime(records.TIME_FORMAT), *boxes))
+        if file: uploads.finish(part_path, file)  # 실패하면 제출도 저장되지 않는다
     return 'submitted'
 
 
@@ -103,7 +113,7 @@ def submit(request: Request, form: dict = Depends(read_form)):
     lang, target, quest = form.get('lang'), form.get('target', ''), form.get('quest', '')
     to = ('submit/tier' if form.get('tier') else f'submit?quest={quest}' if re.fullmatch('[0-9]{1,9}', quest) else 'submit')
     user = session.read(request, 'user')
-    return back(lang, user and _submit(user['id'], target, form.get('video', ''), [form.get(box) for box in BOXES]), to)
+    return back(lang, user and _submit(user['id'], target, form.get('video', ''), form.get('upload', ''), [form.get(box) for box in BOXES]), to)
 
 
 def _query(where, params=(), order='submissions.id DESC'):
@@ -117,6 +127,7 @@ def _query(where, params=(), order='submissions.id DESC'):
         WHERE {where} ORDER BY {order}
     ''', params)
     for row in rows:
+        row['has_file'] = bool(row['file'] and uploads.path_of(row['file']))
         if row['challenge']: row.update({key: challenges.get(row['challenge'], {}).get(key) for key in ('artist', 'song', 'creator', 'url')})
     return rows
 
@@ -129,9 +140,9 @@ def mine(request: Request):
     users = data._query('SELECT tier FROM users WHERE id = ?', (user['id'],))
     if not users: return {'registered': False}
     # 검토한 관리자는 유저에게 보여주지 않는다
-    hidden = ('admin_id', 'admin_name', 'user_id', 'username')
+    hidden = ('admin_id', 'admin_name', 'user_id', 'username', 'file')
     return {
-        'registered': True, 'tier': users[0]['tier'],
+        'registered': True, 'limits': uploads.LIMITS, 'tier': users[0]['tier'],
         'cleared': [row['level_id'] for row in data._query('SELECT level_id FROM level_clears WHERE user_id = ?', (user['id'],))],
         'challenges': [row['level'] for row in data._query('SELECT level FROM challenge_submission WHERE user_id = ?', (user['id'],))],
         'pending_parts': [f"{row['quest_id']}:{row['part']}" for row in data._query('''
@@ -150,10 +161,18 @@ def get_all():
     """검토를 기다리는 제출을 먼저 낸 순서로, 검토한 제출은 최근 30개까지"""
     pending = _query("status = 'pending'", order='submissions.id')
     videos = {}
-    for row in data._query('SELECT id, video FROM video_submissions'):
-        videos.setdefault(row['video'].split('&')[0], []).append(row['id'])
-    for row in pending: row['same_video'] = len(videos[row['video'].split('&')[0]]) - 1
+    # 파일 이름은 내용의 해시로 시작한다
+    def key(row): return row['file'].split('-')[0] if row['file'] else row['video'].split('&')[0]
+    for row in data._query('SELECT id, video, file FROM video_submissions'): videos.setdefault(key(row), []).append(row['id'])
+    for row in pending: row['same_video'] = len(videos[key(row)]) - 1
     return {'pending': pending, 'reviewed': _query("status != 'pending'", order='reviewed_at DESC, submissions.id DESC LIMIT 30')}
+
+
+def get_file(submission_id):
+    """(위치, 형식). 파일로 낸 영상이 아니거나 이미 지웠으면 None"""
+    rows = data._query('SELECT file FROM video_submissions WHERE id = ? AND file IS NOT NULL', (submission_id,))
+    path = rows and uploads.path_of(rows[0]['file'])
+    return (path, uploads.TYPES[path.rsplit('.', 1)[1]]) if path else None
 
 
 def _review(con, admin, submission_id, status, reason=None, note=None):
@@ -174,7 +193,8 @@ def approve(admin, submission_id, exp=None):
         if row['challenge']: result, tier = records.try_challenge_clear(*clear, row['challenge'], row['created_at'])
         elif row['part']:
             level = records._one(con, 'SELECT quest_id FROM levels WHERE id = ?', row['level_id'])
-            result = records.try_part(*clear, level['quest_id'], row['part'], row['video'], row['created_at']) if level else 'wrong'
+            video = uploads.address(submission_id) if row['file'] else row['video']
+            result = records.try_part(*clear, level['quest_id'], row['part'], video, row['created_at']) if level else 'wrong'
         else: result = records.try_level_clear(*clear, row['level_id'], row['created_at'], exp)
         if result not in ('wrong', 'already', 'taken'): _review(con, admin, submission_id, 'approved')
     return result, row['user_id'], tier

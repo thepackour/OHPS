@@ -1,9 +1,14 @@
 import json
+import os
+import shutil
+import time
 import unittest
+from unittest import mock
 
 from test import test_admin
 
 VIDEO = 'https://youtu.be/abcdefghijk'
+MP4 = b'\0\0\0\x20ftypisom' + b'x' * 2_100_000
 
 
 class SubmissionTest(test_admin.AdminTest):
@@ -11,6 +16,8 @@ class SubmissionTest(test_admin.AdminTest):
     def setUp(self):
         super().setUp()
         self.query('DELETE FROM video_submissions')
+        self.folder = os.path.join(os.path.dirname(self.db_path), 'videos')
+        self.addCleanup(shutil.rmtree, self.folder, True)
         self.query("INSERT INTO users (id, username) VALUES ('1', 'jiseong')")
 
     def submit(self, target, video=VIDEO, **form):
@@ -80,6 +87,121 @@ class SubmissionTest(test_admin.AdminTest):
         self.assertEqual(self.submit('level:2'), 'submitted')  # 장면을 불러오지 못하면 표시하지 않고 낸다
         rows = json.loads(self.request('GET', '/api/admin/submissions')[1])['pending']
         self.assertEqual([(row['keyviewer'], row['handcam']) for row in rows], [('0.5,70.1,30,29.9', '70,60,30,40'), (None, None)])
+
+    def start(self, size): return json.loads(self.request('POST', '/api/uploads', {'size': size})[1])
+
+    def append(self, token, offset, chunk, **options):
+        status, body = self.request('PUT', f'/api/uploads/{token}?offset={offset}', body=chunk, **options)
+        return json.loads(body)['size'] if status == 200 else status
+
+    def upload(self, content=MP4):
+        token = self.start(len(content))['id']
+        for offset in range(0, len(content), 1_000_000): self.append(token, offset, content[offset:offset + 1_000_000])
+        return token
+
+    def age(self, days):
+        """파일과 검토한 시각을 며칠 전으로 돌린다"""
+        then = time.time() - days * 86400
+        for name in os.listdir(self.folder): os.utime(os.path.join(self.folder, name), (then, then))
+        self.query("UPDATE video_submissions SET reviewed_at = '%s' WHERE status != 'pending'" % time.strftime('%Y-%m-%d %H:%M:%S', time.localtime(then)))
+
+    def clean(self):
+        from main.api import uploads
+        uploads.clean()
+        return len(os.listdir(self.folder))
+
+    def test_upload(self):
+        self.login()
+        token = self.start(len(MP4))['id']
+        self.assertEqual(self.append(token, 0, MP4[:1_000_000]), 1_000_000)
+        self.assertEqual(self.submit('level:1', '', upload=token), 'wrong-file')  # 아직 다 받지 않았다
+        # 답을 못 받아 다시 보낸 조각과 건너뛴 조각은 붙이지 않는다
+        self.assertEqual(self.append(token, 0, MP4[:1_000_000]), 1_000_000)
+        self.assertEqual(self.append(token, 2_000_000, MP4[2_000_000:]), 1_000_000)
+        self.assertEqual(self.append(token, 1_000_000, b'x' * 1_000_001), 413)
+        self.assertEqual(self.append(token, 1_000_000, MP4[1_000_000:2_000_000]), 2_000_000)
+        self.assertEqual(self.append(token, 2_000_000, b'x' * 900_000), 413)  # 말한 크기를 넘는다
+        self.assertEqual(self.append(token, 2_000_000, MP4[2_000_000:]), len(MP4))
+        self.assertEqual(self.submit('level:1', VIDEO, upload=token), 'wrong')  # 둘 중 하나만
+        self.assertEqual(self.submit('level:1', '', upload=token, keyviewer='0,0,50,50', handcam='50,50,50,50'), 'submitted')
+        self.assertEqual(self.submit('level:2', '', upload=token), 'wrong-file')
+        self.assertEqual(self.submit('level:2', '', upload=self.upload()), 'submitted')
+        rows = json.loads(self.request('GET', '/api/admin/submissions')[1])['pending']
+        self.assertEqual([(row['video'], row['has_file'], row['same_video'], row['keyviewer']) for row in rows],
+                         [('', True, 1, '0,0,50,50'), ('', True, 1, None)])
+        self.assertNotIn('file', self.mine()['submissions'][0])
+        with open(os.path.join(self.folder, rows[0]['file']), 'rb') as f: self.assertEqual(f.read(), MP4)
+        self.assertEqual(self.review('approve', rows[0]['id']), 'added')
+
+    def test_wrong_uploads(self):
+        self.assertEqual(self.request('POST', '/api/uploads', {'size': 5})[0], 401)
+        self.login()
+        for size in ('', '0', '-1', '²', '1.5'): self.assertEqual(self.request('POST', '/api/uploads', {'size': size})[0], 400)
+        self.assertEqual(self.start(200_000_001), {'error': 'big-file'})
+        with mock.patch('shutil.disk_usage', lambda path: mock.Mock(free=3_000_000_500)):
+            self.assertEqual(self.start(501), {'error': 'no-space'})
+        token = self.start(4)['id']
+        self.assertEqual(self.append(token, 0, b'abcd', origin='https://act.sublumen.xyz'), 403)
+        self.assertEqual(self.append('0' * 32, 0, b'abcd'), 404)
+        for wrong in ('0' * 32, '../ohps.db', '*', token + '.4'): self.assertEqual(self.submit('level:1', '', upload=wrong), 'wrong-file')
+        self.assertEqual(self.submit('level:1', '', upload=self.upload(b'<html>' * 9)), 'wrong-file')
+        self.assertEqual(len(os.listdir(self.folder)), 1)  # 새로 올리면 올리다 만 파일은 지운다
+        # 다른 유저가 올리던 파일은 쓸 수 없다
+        token = self.upload()
+        name = os.listdir(self.folder)[0]
+        os.rename(os.path.join(self.folder, name), os.path.join(self.folder, '5' + name[1:]))
+        self.assertEqual(self.submit('level:1', '', upload=token), 'wrong-file')
+        self.query("INSERT INTO video_submissions (user_id, video, file, created_at) WITH n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 10) SELECT '1', '', 'x', '' FROM n")
+        self.assertEqual(self.start(5), {'error': 'many-files'})
+
+    def test_file_types(self):
+        self.login()
+        for level, head, kind in ((1, b'....ftypqt  ', 'mov'), (2, b'\x1aE\xdf\xa3..webm', 'webm'), (3, b'\x1aE\xdf\xa3..matroska', 'mkv')):
+            self.assertEqual(self.submit(f'level:{level}', '', upload=self.upload(head)), 'submitted')
+            self.assertTrue(self.query('SELECT file FROM video_submissions ORDER BY id DESC')[0][0].endswith('.' + kind))
+
+    def test_only_admins_watch(self):
+        from main.api import admin
+        admin._seen.clear()
+        self.login()
+        self.submit('level:1', '', upload=self.upload())
+        path = f"/api/admin/submissions/{self.query('SELECT id FROM video_submissions')[0][0]}/file"
+        self.discord.roles = []
+        self.assertEqual(self.request('GET', path)[0], 403)
+        self.discord.roles = ['99']
+        self.assertEqual(self.request('GET', path)[0], 200)
+        calls = len(self.discord.calls)
+        self.assertEqual(self.request('GET', path)[0], 200)
+        self.assertEqual(len(self.discord.calls), calls)
+        self.cookies.clear()
+        self.assertEqual(self.request('GET', path)[0], 401)
+
+    def test_old_files_are_deleted(self):
+        self.login()
+        self.submit('level:1', '', upload=self.upload())
+        self.upload()  # 올리다 만 파일
+        self.assertEqual(self.clean(), 2)
+        self.age(30)
+        self.assertEqual(self.clean(), 1)  # 검토 중이면 오래돼도 남긴다
+        self.review('approve')
+        self.age(6)
+        self.assertEqual(self.clean(), 1)
+        self.age(8)
+        self.assertEqual(self.clean(), 0)
+        row = json.loads(self.request('GET', '/api/admin/submissions')[1])['reviewed'][0]
+        self.assertEqual((row['has_file'], bool(row['file'])), (False, True))
+        self.assertEqual(self.request('GET', f"/api/admin/submissions/{row['id']}/file")[0], 404)
+
+    def test_part_files_stay_until_reset(self):
+        self.login()
+        self.assertEqual(self.submit('part:7:3-A-1', '', upload=self.upload()), 'submitted')
+        self.assertEqual(self.review('approve'), 'added')
+        progress, video = self.query('SELECT id, video FROM collab_quest_progress')[0]
+        self.assertEqual(self.request('GET', video.removeprefix('https://ohps.sublumen.xyz'))[0], 200)
+        self.age(30)
+        self.assertEqual(self.clean(), 1)
+        self.request('POST', f'/api/admin/collab/{progress}/delete')
+        self.assertEqual(self.clean(), 0)
 
     def test_reject_and_submit_again(self):
         self.login()

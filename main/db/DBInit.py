@@ -180,6 +180,13 @@ def _add_video_boxes(cur):
         if box not in columns: cur.execute(f'ALTER TABLE video_submissions ADD COLUMN {box} VARCHAR(255)')
 
 
+def _add_video_file(cur):
+    """영상을 파일로 냈을 때의 파일 이름. 그때 video는 빈 문자열이다"""
+    cur.execute('PRAGMA table_info(video_submissions)')
+    if 'file' not in [column[1] for column in cur.fetchall()]:
+        cur.execute('ALTER TABLE video_submissions ADD COLUMN file VARCHAR(255)')
+
+
 def init_db():
     """테이블이 없으면 만들고, 퀘스트가 하나도 없을 때만 기본 데이터를 넣는다. 기존 기록은 지우지 않는다."""
     con = sql.connect(DB_PATH)
@@ -192,6 +199,7 @@ def init_db():
             _add_level_urls(cur)
             _add_clear_exp(cur)
             _add_video_boxes(cur)
+            _add_video_file(cur)
             cur.execute('SELECT EXISTS (SELECT 1 FROM quests)')
             if not cur.fetchone()[0]:
                 _add_quests_data(cur)

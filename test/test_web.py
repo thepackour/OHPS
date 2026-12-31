@@ -204,6 +204,15 @@ class WebTest(unittest.TestCase):
             self.assertIn('class="box keyviewer" style="left:0.5%;top:70.1%;width:30%;height:29.9%"></b>', html)
             self.assertEqual(html.count('class="box '), 2)  # 표시하지 않은 제출에는 네모가 없다
             self.assertIn('영상 제출 (2)', self.get('/admin')[1])
+            # 파일로 낸 영상. 지운 뒤에도 화면은 나온다
+            self.execute("UPDATE video_submissions SET video = '', file = 'a-b.mp4' WHERE level_id = 2")
+            self.assertIn('영상 파일이 없습니다.', self.get('/admin/submissions')[1])
+            folder = os.path.join(os.path.dirname(self.db_path), 'videos')
+            os.makedirs(folder, exist_ok=True)
+            with open(os.path.join(folder, 'a-b.mp4'), 'wb'): pass
+            self.assertRegex(self.get('/admin/submissions')[1], r'<video src="/api/admin/submissions/[0-9]+/file"')
+            html = self.get('/submit?quest=1')[1]
+            for text in ('<span class="chip">영상 파일</span>', 'data-mb="200" data-chunk="1000000"', '200 MB까지'): self.assertIn(text, html)
 
     def test_level_matches_bot(self):
         from main.calc import EXPtoLevel

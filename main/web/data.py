@@ -111,7 +111,7 @@ def _get_mine(cookie):
 
 def _with_names(row):
     return {**with_link({**row, 'song': row['song'] or ''}), 'reason': REASONS.get(row['reason']),
-            'video_id': row['video'].split('v=')[1][:11], 'start': row['video'].partition('&t=')[2],
+            'video_id': row['video'].partition('v=')[2][:11], 'start': row['video'].partition('&t=')[2],
             'boxes': {box: row[box].split(',') for box in BOXES if row[box]}}
 
 

@@ -41,7 +41,7 @@
     {% endfor %}
   </ul>
   {% endif %}
-  {{ send(mine, 'submit?quest=%s' % quest.id) }}
+  {{ send(mine, 'submit?quest=%s' % quest.id, quest.collab) }}
 </form>
 {% else %}
 <section>
