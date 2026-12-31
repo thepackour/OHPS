@@ -25,6 +25,9 @@ REASONS = {
     'other': ('기타', 'Other'),
 }
 
+# 유저가 영상 화면에 표시한 곳
+BOXES = {'keyviewer': ('키뷰어', 'Keyviewer'), 'handcam': ('손캠', 'Hand-cam')}
+
 # 퀘스트 색은 첫 번째부터 무지개 순서로 돌아간다
 COLORS = ('red', 'orange', 'yellow', 'green', 'sky', 'indigo', 'violet')
 
@@ -108,7 +111,8 @@ def _get_mine(cookie):
 
 def _with_names(row):
     return {**with_link({**row, 'song': row['song'] or ''}), 'reason': REASONS.get(row['reason']),
-            'video_id': row['video'].split('v=')[1][:11], 'start': row['video'].partition('&t=')[2]}
+            'video_id': row['video'].split('v=')[1][:11], 'start': row['video'].partition('&t=')[2],
+            'boxes': {box: row[box].split(',') for box in BOXES if row[box]}}
 
 
 def get_submit(cookie, quest_id=''):
@@ -149,7 +153,7 @@ def get_submit_tier(cookie):
 def get_admin_submissions(cookie):
     found = _get('/admin/submissions', {'Cookie': cookie or ''})
     for row in found['pending']: row['req'] = COLLAB_REQUIREMENT if row['part'] else REQUIREMENTS.get(row['req'], ('', ''))
-    return {**{key: [_with_names(row) for row in rows] for key, rows in found.items()}, 'reasons': REASONS}
+    return {**{key: [_with_names(row) for row in rows] for key, rows in found.items()}, 'reasons': REASONS, 'names': BOXES}
 
 
 def get_admin_home(q, cookie):

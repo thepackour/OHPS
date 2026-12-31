@@ -58,6 +58,15 @@ class PersistenceTest(unittest.TestCase):
         self.assertEqual(self.query('SELECT user_id, level_id, exp FROM level_clears'), [('1', 1, None)])
         self.assertEqual(self.query('SELECT exp FROM quest_clears'), [])
 
+    def test_video_boxes_are_added_to_old_db(self):
+        self.start_bot_db()
+        con = sqlite3.connect(os.path.join(self.dir, 'ohps.db'))
+        con.executescript("INSERT INTO video_submissions (user_id, level_id, video, created_at) VALUES ('1', 1, 'x', '');"
+                          'ALTER TABLE video_submissions DROP COLUMN keyviewer; ALTER TABLE video_submissions DROP COLUMN handcam')
+        con.close()
+        self.start_bot_db()
+        self.assertEqual(self.query('SELECT user_id, video, keyviewer, handcam FROM video_submissions'), [('1', 'x', None, None)])
+
     def test_admin_shares_data_with_bot(self):
         self.start_bot_db()
         self.run_python('-c', "import main.db as db; db.add_user({'id': 1, 'username': 'a'})")

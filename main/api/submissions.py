@@ -11,6 +11,8 @@ from main.api.register import back, read_form
 # 거절한 이유. 화면의 문구는 main/web/data.py에 있다
 REASONS = ('one-hand', 'strict', 'camera', 'video', 'other')
 MAX_PENDING = 100
+# 유저가 영상 화면에 표시한 곳. 폼과 표의 이름이 같다
+BOXES = ('keyviewer', 'handcam')
 
 router = APIRouter(prefix='/api')
 
@@ -31,6 +33,16 @@ def clean_video(text):
     start = re.fullmatch(r'(?:([0-9]{1,2})h)?(?:([0-9]{1,4})m)?(?:([0-9]{1,6})s?)?', query.get('t') or query.get('start') or '')
     seconds = sum(int(n or 0) * unit for n, unit in zip(start.groups(), (3600, 60, 1))) if start else 0
     return f'https://www.youtube.com/watch?v={video}' + (f'&t={seconds}' if seconds else '')
+
+
+def clean_box(text):
+    """'왼쪽,위,너비,높이'를 화면 크기의 %로 적은 네모. 표시하지 않았으면 None, 잘못됐으면 ValueError"""
+    if not text: return None
+    if not re.fullmatch(r'[0-9]{1,3}(\.[0-9])?(,[0-9]{1,3}(\.[0-9])?){3}', text): raise ValueError(text)
+    # 소수 첫째 자리까지라서 10배 하면 정수로 비교할 수 있다
+    x, y, width, height = (round(float(n) * 10) for n in text.split(','))
+    if min(width, height) < 20 or x + width > 1000 or y + height > 1000: raise ValueError(text)
+    return text
 
 
 def _is_open(quest):
@@ -67,9 +79,11 @@ def _find_target(con, user, target):
     return level_id, part, None
 
 
-def _submit(user_id, target, video):
+def _submit(user_id, target, video, boxes):
     video = clean_video(video)
     if not video: return 'wrong-video'
+    try: boxes = [clean_box(box) for box in boxes]
+    except ValueError: return 'wrong'
     with records._transaction() as (con, _):
         user = records._one(con, 'SELECT id, tier FROM users WHERE id = ?', user_id)
         if not user: return None
@@ -79,8 +93,8 @@ def _submit(user_id, target, video):
         pending = con.execute("SELECT level_id, challenge FROM video_submissions WHERE user_id = ? AND status = 'pending'", (user_id,)).fetchall()
         if (level_id, challenge) in [tuple(row) for row in pending]: return 'already'
         if len(pending) >= MAX_PENDING: return 'error'
-        con.execute('INSERT INTO video_submissions (user_id, level_id, part, challenge, video, created_at) VALUES (?, ?, ?, ?, ?, ?)',
-                    (user_id, level_id, part, challenge, video, datetime.datetime.now().strftime(records.TIME_FORMAT)))
+        con.execute('INSERT INTO video_submissions (user_id, level_id, part, challenge, video, created_at, keyviewer, handcam) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+                    (user_id, level_id, part, challenge, video, datetime.datetime.now().strftime(records.TIME_FORMAT), *boxes))
     return 'submitted'
 
 
@@ -89,7 +103,7 @@ def submit(request: Request, form: dict = Depends(read_form)):
     lang, target, quest = form.get('lang'), form.get('target', ''), form.get('quest', '')
     to = ('submit/tier' if form.get('tier') else f'submit?quest={quest}' if re.fullmatch('[0-9]{1,9}', quest) else 'submit')
     user = session.read(request, 'user')
-    return back(lang, user and _submit(user['id'], target, form.get('video', '')), to)
+    return back(lang, user and _submit(user['id'], target, form.get('video', ''), [form.get(box) for box in BOXES]), to)
 
 
 def _query(where, params=(), order='submissions.id DESC'):

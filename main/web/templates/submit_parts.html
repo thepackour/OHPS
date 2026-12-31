@@ -25,6 +25,120 @@
   </div>
 </section>
 {% endmacro %}
+{# 링크를 적으면 영상의 한 장면이 나오고, 그 위를 끌어서 키뷰어와 손캠을 네모로 표시한다 #}
+{% macro mark() %}
+<div class="mark" id="mark" hidden>
+  <p>{{ t('영상에서 키뷰어와 손캠이 있는 곳을 끌어서 네모로 표시해주세요.', 'Drag on the picture to draw a box around the keyviewer and the hand-cam.') }}</p>
+  <div class="tools">
+    <fieldset class="which">
+      {% for box, ko, en in [('keyviewer', '키뷰어', 'Keyviewer'), ('handcam', '손캠', 'Hand-cam')] %}
+      <button type="button" class="{{ box }}" data-box="{{ box }}" aria-pressed="{{ 'true' if loop.first else 'false' }}">{{ t(ko, en) }}</button><input type="hidden" name="{{ box }}">
+      {% endfor %}
+    </fieldset>
+    <fieldset class="scenes" aria-label="{{ t('다른 장면', 'Other scenes') }}">
+      <span>{{ t('장면', 'Scene') }}</span>
+      {% for n in (1, 2, 3) %}<button type="button" data-scene="{{ n }}" aria-pressed="{{ 'true' if n == 2 else 'false' }}">{{ n }}</button>{% endfor %}
+    </fieldset>
+  </div>
+  <div class="screen">
+    <img alt="" draggable="false" referrerpolicy="no-referrer">
+    <b class="box keyviewer" hidden></b><b class="box handcam" hidden></b>
+  </div>
+  <p class="warn" role="alert" hidden>{{ t('키뷰어와 손캠을 모두 표시해주세요.', 'Please mark both the keyviewer and the hand-cam.') }}</p>
+</div>
+<script>
+{
+  const mark = document.getElementById('mark'), form = mark.closest('form'), video = form.elements.video;
+  const screen = mark.querySelector('.screen'), img = screen.querySelector('img'), warn = mark.querySelector('.warn');
+  const names = ['keyviewer', 'handcam'], boxes = {};
+  let now = names[0], scene = 2, id = null, sizes = [];
+
+  const press = (key, value) => mark.querySelectorAll(`[data-${key}]`).forEach(b => b.setAttribute('aria-pressed', b.dataset[key] === String(value)));
+  const choose = name => press('box', now = name);
+  // 네모는 [왼쪽, 위, 오른쪽, 아래]이고 단위는 화면 크기의 0.1%다
+  const put = (name, box) => {
+    boxes[name] = box;
+    const [x, y, width, height] = box ? [box[0], box[1], box[2] - box[0], box[3] - box[1]].map(n => n / 10) : [];
+    const b = screen.querySelector('.' + name);
+    b.hidden = !box;
+    if (box) b.style.cssText = `left:${x}%;top:${y}%;width:${width}%;height:${height}%`;
+    form.elements[name].value = box ? [x, y, width, height].join() : '';
+    if (names.every(n => boxes[n])) warn.hidden = true;
+  };
+
+  // 1, 2, 3은 유튜브가 영상 중간에서 뽑은 장면이라, 유저가 올린 썸네일과 다르게 실제 화면이 나온다
+  const load = () => { if (sizes.length) img.src = `https://i.ytimg.com/vi/${id}/${sizes[0]}${scene}.jpg`; else mark.hidden = true; };
+  const show = n => { press('scene', scene = n); sizes = ['maxres', 'sd', 'hq']; load(); };
+  const next = () => { sizes.shift(); load(); };
+  img.addEventListener('error', next);
+  // 없는 크기를 부르면 120x90짜리 회색 그림이 온다
+  img.addEventListener('load', () => { if (img.naturalWidth <= 120) next(); else mark.hidden = false; });
+
+  const read = () => {
+    const found = video.value.match(/(?:youtu\.be\/|[?&]v=|\/(?:shorts|live|embed)\/)([\w-]{11})(?![\w-])/)?.[1] ?? null;
+    if (found === id) return;
+    id = found;
+    mark.hidden = true;
+    names.forEach(name => put(name, null));
+    choose(names[0]);
+    if (id) show(2);
+  };
+  video.addEventListener('input', read);
+  read();  // 뒤로 가기로 돌아오면 링크가 남아 있다
+
+  mark.addEventListener('click', e => {
+    const { box, scene } = e.target.dataset;
+    if (box) choose(box);
+    if (scene) show(+scene);
+  });
+
+  const limit = n => Math.min(Math.max(Math.round(n), 0), 1000);
+  screen.addEventListener('pointerdown', e => {
+    if (e.button || !e.isPrimary) return;
+    e.preventDefault();
+    screen.setPointerCapture(e.pointerId);
+    const name = now, before = boxes[name], area = screen.getBoundingClientRect();
+    const at = e => [limit((e.clientX - area.left) / area.width * 1000), limit((e.clientY - area.top) / area.height * 1000)];
+    const from = at(e);
+    const drag = e => {
+      const to = at(e);
+      put(name, [Math.min(from[0], to[0]), Math.min(from[1], to[1]), Math.max(from[0], to[0]), Math.max(from[1], to[1])]);
+    };
+    screen.addEventListener('pointermove', drag);
+    screen.addEventListener('lostpointercapture', () => {
+      screen.removeEventListener('pointermove', drag);
+      const box = boxes[name];
+      // 잘못 누른 것은 되돌린다
+      if (!box || box === before || box[2] - box[0] < 20 || box[3] - box[1] < 20) return put(name, before);
+      choose(names.find(n => !boxes[n]) ?? name);
+    }, { once: true });
+  });
+
+  // 키보드로는 고른 네모를 화살표로 옮기고, Shift와 화살표로 크기를 바꾼다
+  mark.addEventListener('keydown', e => {
+    const step = { ArrowLeft: [-10, 0], ArrowRight: [10, 0], ArrowUp: [0, -10], ArrowDown: [0, 10] }[e.key];
+    if (!step || !e.target.dataset.box) return;
+    e.preventDefault();
+    choose(e.target.dataset.box);
+    let [left, top, right, bottom] = boxes[now] ?? [400, 400, 600, 600];
+    if (e.shiftKey) { right = Math.max(limit(right + step[0]), left + 20); bottom = Math.max(limit(bottom + step[1]), top + 20); }
+    else if (left + step[0] >= 0 && right + step[0] <= 1000 && top + step[1] >= 0 && bottom + step[1] <= 1000) {
+      left += step[0]; right += step[0]; top += step[1]; bottom += step[1];
+    }
+    put(now, [left, top, right, bottom]);
+  });
+
+  form.addEventListener('submit', e => {
+    const missing = names.find(name => !boxes[name]);
+    if (mark.hidden || !missing) return;  // 장면을 불러오지 못한 영상은 표시하지 않고 낼 수 있다
+    e.preventDefault();
+    choose(missing);
+    warn.hidden = false;
+    mark.scrollIntoView({ block: 'center' });
+  });
+}
+</script>
+{% endmacro %}
 {# 로그인과 등록을 마쳐야 링크를 적을 수 있다 #}
 {% macro send(mine, to) %}
 <div class="send">
@@ -35,6 +149,7 @@
   <a class="button" href="{{ base }}/register"><b>{{ t('등록', 'Register') }}</b></a>
 {% else %}
   <label>{{ t('제출 영상 링크를 적어주세요.', 'Write the video link to submit.') }}<input type="text" name="video" inputmode="url" placeholder="https://youtu.be/" maxlength="255" autocomplete="off" required></label>
+  {{ mark() }}
   <button class="button"><b>{{ t('제출', 'Submit') }}</b></button>
 {% endif %}
 </div>
