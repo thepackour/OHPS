@@ -111,7 +111,7 @@ jobs:
 
           # 바뀐 코드를 쓰는 서비스만 다시 시작한다. 직접 실행(Run workflow)하면 전부 확인한다
           if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
-            services="ohps-bot ohps-api ohps-web ohps-status"
+            services="ohps-bot ohps-api ohps-web ohps-status ohps-checker"
           else
             # 멈췄거나 없는 컨테이너는 목록에서 빠져 다시 시작된다
             running=$(ssh ohps '
@@ -140,13 +140,13 @@ jobs:
             cd ~/sublumen/ohps
             # 이름이 바뀌거나 없어진 서비스의 예전 컨테이너도 지운다
             docker compose up -d --remove-orphans $services
-            names="ohps-bot ohps-api ohps-web ohps-status"
+            names="ohps-bot ohps-api ohps-web ohps-status ohps-checker"
             restarts() { docker inspect -f "{{.Name}} {{.State.Status}} {{.RestartCount}}" $names; }
             sleep 3; before=$(restarts)
             sleep 15; after=$(restarts)
             docker compose logs --tail 30
             echo "$after"
-            [ "$(echo "$after" | grep -c " running ")" = 4 ] || { echo "실행 중이 아닌 컨테이너가 있습니다"; exit 1; }
+            [ "$(echo "$after" | grep -c " running ")" = 5 ] || { echo "실행 중이 아닌 컨테이너가 있습니다"; exit 1; }
             [ "$before" = "$after" ] || { echo "계속 재시작되는 컨테이너가 있습니다"; exit 1; }
             # 화면이 API를 거쳐 DB까지 읽는지 확인
             docker compose exec -T ohps-web python -c "import urllib.request as r; r.urlopen(\"http://127.0.0.1:8000/quests\", timeout=10)"

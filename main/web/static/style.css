@@ -313,6 +313,17 @@ form.card .button { justify-self: start }
 .review .remove .fields { padding-bottom: 0 }
 .review .remove form button { justify-self: start }
 .warn { color: #ea9999 }
+.good { color: #b6d7a8 }
+.note { color: var(--dim) }
+.review [data-seek], .reference [data-now] { min-height: 36px; padding: 0 12px; border: 2px solid #ffffff59; border-radius: 12px; background: #000; color: var(--ink); font: inherit; font-size: 14px; cursor: pointer }
+.review [data-seek]:hover, .reference [data-now]:hover { border-color: #fff }
+.reference { width: 100%; padding: 10px 16px 14px; border: 2px solid var(--line); border-radius: 16px }
+.reference:not([open]) { padding-bottom: 10px }
+.reference summary { cursor: pointer; font-weight: 700 }
+.reference p { margin-block: 6px 10px; color: var(--dim); font-size: 14px }
+.reference span { display: inline-flex; align-items: center; margin: 0 16px 8px 0 }
+.reference label { display: flex; align-items: center; margin: 0 8px 0 0; white-space: nowrap }
+.reference input { width: 92px; margin-left: 8px }
 .remove { display: contents }
 .remove summary, .remove button:not(.button) { display: grid; place-items: center; min-height: 44px; padding: 0 16px; border: 2px solid #ffffff59; border-radius: 14px; background: #000; color: var(--ink); font: inherit; cursor: pointer; list-style: none }
 .remove summary::-webkit-details-marker { display: none }

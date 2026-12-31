@@ -26,6 +26,7 @@ REASONS = {
 }
 
 # 유저가 영상 화면에 표시한 곳
+OTHER_MAP = .3  # 기준 영상과 일치하는 구간이 이보다 적으면 다른 맵으로 본다
 BOXES = {'keyviewer': ('키뷰어', 'Keyviewer'), 'handcam': ('손캠', 'Hand-cam')}
 
 # 퀘스트 색은 첫 번째부터 무지개 순서로 돌아간다
@@ -150,9 +151,31 @@ def get_submit_tier(cookie):
     return {'mine': mine, 'tier': tier, 'levels': levels}
 
 
+def _clock(seconds): return f'{int(seconds) // 60}:{int(seconds) % 60:02d}'
+
+
+def _describe_check(row):
+    """기준 영상과 비교한 결과 {'text', 'good', 'gaps'}. 비교하지 않는 제출이면 None"""
+    if row['part'] or not row['has_file']: return None
+    check, reference = row['check'], row['reference']
+    if not reference:
+        return {'text': {'waiting': '기준 영상을 만드는 중입니다.',
+                         'failed': '기준 영상을 읽지 못해서 0~100% 통과를 확인하지 못했습니다. 다른 영상을 기준으로 골라주세요.',
+                         None: '이 맵의 기준 영상이 없어서 0~100% 통과를 확인하지 못했습니다.'}[row['new_reference']]}
+    if not check: return {'text': '기준 영상과 비교하는 중입니다. 잠시 뒤 새로고침해 주세요.'}
+    if check.get('error'): return {'text': '영상을 읽지 못해서 기준 영상과 비교하지 못했습니다.'}
+    cover = int(check['cover'] * 100)  # 99.9%를 100%로 보여주지 않는다
+    if not check['gaps']: return {'text': '기준 영상과 처음부터 끝까지 일치합니다.', 'good': True}
+    if check['cover'] < OTHER_MAP: return {'text': f'기준 영상과 {cover}%만 일치합니다. 다른 맵일 수 있습니다.'}
+    text = f'기준 영상과 {cover}% 일치합니다. ' + ('다르거나 끊긴 곳을 확인해 주세요.' if check['ended'] else '마지막 부분이 다르거나 없습니다.')
+    return {'text': text, 'gaps': [(start, f'{_clock(start)} ~ {_clock(end)}') for start, end in check['gaps']]}
+
+
 def get_admin_submissions(cookie):
     found = _get('/admin/submissions', {'Cookie': cookie or ''})
-    for row in found['pending']: row['req'] = COLLAB_REQUIREMENT if row['part'] else REQUIREMENTS.get(row['req'], ('', ''))
+    for row in found['pending']:
+        row['req'] = COLLAB_REQUIREMENT if row['part'] else REQUIREMENTS.get(row['req'], ('', ''))
+        row['checked'] = _describe_check(row)
     return {**{key: [_with_names(row) for row in rows] for key, rows in found.items()}, 'reasons': REASONS, 'names': BOXES}
 
 

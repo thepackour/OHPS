@@ -155,3 +155,30 @@
 - 바뀐 유저의 디스코드 ID. 퀘스트, 이벤트, 점검을 바꾼 기록은 빈 문자열
 ### detail : TEXT
 ### created_at : TIMESTAMP
+
+# level_references
+맵(퀘스트 레벨이나 챌린지 레벨)의 기준 영상. 관리자가 파일로 낸 영상을 승인하면서 고른다. level_id와 challenge 중 하나만 있다.
+같은 맵에 여러 개면 state가 ready인 것 중 id가 가장 큰 것을 쓴다. 비교할 장면은 `/data/references/id.npy`에 있어서 원본 영상을 지워도 된다
+### id : INT
+- PK
+### level_id : INT
+### challenge : VARCHAR(255)
+### submission_id : INT
+- 기준으로 고른 제출 (video_submissions의 id)
+### start, end : REAL
+- 영상에서 플레이가 시작하고 끝나는 시각(초)
+### state : VARCHAR(255)
+- `waiting`(만드는 중), `ready`(사용 가능), `failed`(영상을 읽지 못함)
+### admin_id, admin_name : VARCHAR(255)
+- 고른 관리자
+### created_at : TIMESTAMP
+
+# video_checks
+검토 중인 제출을 기준 영상과 비교한 결과. 기준이 바뀌면 다시 비교해 덮어쓴다
+### submission_id : INT
+- PK
+### reference_id : INT
+- 비교한 기준 (level_references의 id)
+### result : TEXT
+- JSON. `cover`(일치하는 비율, 0~1), `gaps`(다른 구간, 제출 영상의 초), `ended`(마지막까지 이어졌는지), `offset`(기준의 시작과 만나는 시각). 영상을 읽지 못했으면 `error`
+### created_at : TIMESTAMP

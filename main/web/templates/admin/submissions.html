@@ -9,13 +9,14 @@
   'already': '이미 있는 클리어라서 승인하지 않았습니다. 거절해서 목록에서 없앨 수 있습니다.',
   'taken': '이미 완료된 파트라서 승인하지 않았습니다. 거절해서 목록에서 없앨 수 있습니다.',
   'reviewed': '이미 검토한 제출입니다.',
+  'wrong-range': '플레이의 시작과 끝을 0:05처럼 모두 적어주세요. 플레이는 20초보다 길어야 합니다.',
   'wrong': '승인하거나 거절할 수 없는 입력입니다. 다시 시도해주세요.',
 } %}
 {% macro where(row) %}{% if row.challenge %}챌린지 레벨 {{ row.challenge }}{% else %}{{ row.quest or '없는 퀘스트' }}{% if row.part %} · {{ row.part }}{% endif %}{% endif %}{% endmacro %}
 {% macro file(row) %}/api/admin/submissions/{{ row.id }}/file{% endmacro %}
 {% block main %}
 <div class="title"><p><a href="/admin">관리자 첫 화면</a></p><h1>영상 제출</h1></div>
-{% if result in results %}<p class="result {{ 'wrong' if result in ('already', 'taken', 'reviewed', 'wrong') }}" role="status">{{ results[result] }}</p>{% endif %}
+{% if result in results %}<p class="result {{ 'wrong' if result in ('already', 'taken', 'reviewed', 'wrong', 'wrong-range') }}" role="status">{{ results[result] }}</p>{% endif %}
 <section>
   <h2>검토 중 {{ pending|length }}</h2>
   {% for row in pending %}
@@ -33,11 +34,19 @@
       <p>{{ where(row) }}</p>
       <p><a href="/admin/users/{{ row.user_id }}">{{ row.username or row.user_id }}</a> · {{ row.created_at }} · {% if row.video %}<a href="{{ row.video }}" target="_blank" rel="noopener">유튜브에서 보기</a>{% elif row.has_file %}<a href="{{ file(row) }}" download>파일 내려받기</a>{% endif %}</p>
       {% if row.challenge %}<p>한손 클리어, 엄격 판정, 키뷰어, 손캠</p>{% else %}<p>{{ row.req[0] or '이벤트 퀘스트의 조건' }}, 엄격 판정, 키뷰어, 손캠</p>{% endif %}
-      {% if row.video %}<p class="warn">유튜브 링크라서 싱크를 확인하지 못했습니다.</p>{% endif %}
+      {% if row.video %}<p class="warn">유튜브 링크라서 싱크와 0~100% 통과를 확인하지 못했습니다.</p>{% endif %}
+      {% if row.checked %}<p class="{{ 'good' if row.checked.good else 'warn' if row.check else 'note' }}">{{ row.checked.text }}{% for start, times in row.checked.gaps %} <button type="button" data-seek="{{ start }}">{{ times }}</button>{% endfor %}</p>{% endif %}
       {% if row.same_video %}<p class="warn">같은 영상으로 낸 제출이 {{ row.same_video }}개 더 있습니다.</p>{% endif %}
       {% if row.boxes %}<label class="show"><input type="checkbox" checked>유저가 표시한 위치{% for box in row.boxes %}<b class="{{ box }}">{{ names[box][0] }}</b>{% endfor %}</label>{% endif %}
       <form method="post" action="/api/admin/submissions/{{ row.id }}/approve">
         {% if row.type == 2 %}<label>줄 경험치 <input type="number" name="exp" min="0" max="30000" required></label>{% endif %}
+        {% if row.has_file and not row.part %}
+        <details class="reference"{% if not row.reference and row.new_reference != 'waiting' %} open{% endif %}>
+          <summary>기준 영상으로 쓰기</summary>
+          <p>{% if row.reference %}지금 기준은 {{ row.reference.admin_name }}님이 {{ row.reference.created_at[:10] }}에 고른 영상입니다. 시작과 끝을 적고 승인하면 이 영상으로 바뀝니다.{% else %}처음부터 끝까지 통과한 영상이면, 플레이의 시작과 끝을 적고 승인해 주세요. 다음 제출부터 이 영상과 비교합니다.{% endif %}</p>
+          {% for name, text, example in [('start', '시작', '0:05'), ('end', '끝', '2:30')] %}<span><label>{{ text }}<input type="text" name="{{ name }}" placeholder="{{ example }}" maxlength="8" autocomplete="off"></label><button type="button" data-now="{{ name }}">지금 위치</button></span>{% endfor %}
+        </details>
+        {% endif %}
         <button class="button"><b>승인{% if not row.challenge and row.type != 2 and row.exp is number %} +{{ row.exp }}{% endif %}</b></button>
       </form>
       <details class="remove">
@@ -73,5 +82,15 @@ for (const video of document.querySelectorAll('.review video')) {
   video.addEventListener('loadedmetadata', fit);
   fit();
 }
+// 다른 구간으로 이동하거나, 재생 중인 위치를 기준 영상의 시작과 끝으로 적는다
+document.addEventListener('click', e => {
+  const { seek, now } = e.target.dataset, video = e.target.closest('.review')?.querySelector('video');
+  if (!video) return;
+  if (seek) video.currentTime = +seek;
+  if (now) {
+    const tenths = Math.floor(video.currentTime * 10), seconds = tenths % 600 / 10;
+    e.target.form.elements[now].value = `${Math.floor(tenths / 600)}:${seconds < 10 ? 0 : ''}${seconds.toFixed(1)}`;
+  }
+});
 </script>
 {% endblock %}

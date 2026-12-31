@@ -1,5 +1,6 @@
 """웹사이트에서 영상을 제출하고, 관리자가 검토한다. 승인하면 records.py로 클리어를 넣는다."""
 import datetime
+import json
 import re
 import urllib.parse
 
@@ -13,6 +14,7 @@ REASONS = ('one-hand', 'strict', 'camera', 'video', 'other')
 MAX_PENDING = 100
 # 유저가 영상 화면에 표시한 곳. 폼과 표의 이름이 같다
 BOXES = ('keyviewer', 'handcam')
+MIN_REFERENCE = 20  # 기준 영상의 플레이는 이보다 길어야 한다(초)
 
 router = APIRouter(prefix='/api')
 
@@ -43,6 +45,18 @@ def clean_box(text):
     x, y, width, height = (round(float(n) * 10) for n in text.split(','))
     if min(width, height) < 20 or x + width > 1000 or y + height > 1000: raise ValueError(text)
     return text
+
+
+def clean_range(start, end):
+    """관리자가 '분:초'로 적은 플레이의 (시작, 끝)을 초로 바꾼다. 둘 다 비었으면 None, 잘못됐으면 ValueError"""
+    if not start and not end: return None
+    seconds = []
+    for text in (start, end):
+        found = re.fullmatch(r'([0-9]{1,3}):([0-5]?[0-9](?:\.[0-9])?)', text)
+        if not found: raise ValueError(text)
+        seconds.append(int(found[1]) * 60 + float(found[2]))
+    if seconds[1] - seconds[0] < MIN_REFERENCE: raise ValueError(end)
+    return seconds
 
 
 def _is_open(quest):
@@ -164,7 +178,19 @@ def get_all():
     # 파일 이름은 내용의 해시로 시작한다
     def key(row): return row['file'].split('-')[0] if row['file'] else row['video'].split('&')[0]
     for row in data._query('SELECT id, video, file FROM video_submissions'): videos.setdefault(key(row), []).append(row['id'])
-    for row in pending: row['same_video'] = len(videos[key(row)]) - 1
+    checks = {row['submission_id']: row for row in data._query('SELECT * FROM video_checks')}
+    current = {row['id']: row['reference_id'] for row in data._query(
+        f"SELECT id, ({data.CURRENT_REFERENCE}) AS reference_id FROM video_submissions AS submissions WHERE status = 'pending'")}
+    references = data._query('SELECT id, level_id, challenge, state, admin_name, created_at FROM level_references ORDER BY id')
+    for row in pending:
+        row['same_video'] = len(videos[key(row)]) - 1
+        same_map = [reference for reference in references
+                    if (reference['level_id'], reference['challenge']) == (row['level_id'], row['challenge'])]
+        row['reference'] = next((reference for reference in same_map if reference['id'] == current[row['id']]), None)
+        row['new_reference'] = same_map[-1]['state'] if same_map and same_map[-1] is not row['reference'] else None
+        check = checks.get(row['id'])
+        # 기준이 바뀌었으면 예전 결과는 보여주지 않는다
+        row['check'] = json.loads(check['result']) if check and check['reference_id'] == current[row['id']] else None
     return {'pending': pending, 'reviewed': _query("status != 'pending'", order='reviewed_at DESC, submissions.id DESC LIMIT 30')}
 
 
@@ -184,11 +210,13 @@ def _find_pending(con, submission_id):
     return records._one(con, "SELECT * FROM video_submissions WHERE id = ? AND status = 'pending'", submission_id)
 
 
-def approve(admin, submission_id, exp=None):
-    """(결과, 유저 ID, 새 티어). 클리어를 넣지 못하면 제출은 검토 중으로 남는다"""
+def approve(admin, submission_id, exp=None, play=None):
+    """(결과, 유저 ID, 새 티어). 클리어를 넣지 못하면 제출은 검토 중으로 남는다. play가 있으면 이 영상을 맵의 기준으로 쓴다"""
     with records._transaction() as (con, tasks):
         row = _find_pending(con, submission_id)
         if not row: return 'reviewed', None, None
+        # 합작 파트는 맵의 일부만 플레이하므로 기준이 될 수 없다
+        if play and (not row['file'] or row['part'] or not uploads.path_of(row['file'])): return 'wrong', None, None
         clear, tier = (con, tasks, admin, row['user_id']), None
         if row['challenge']: result, tier = records.try_challenge_clear(*clear, row['challenge'], row['created_at'])
         elif row['part']:
@@ -196,7 +224,12 @@ def approve(admin, submission_id, exp=None):
             video = uploads.address(submission_id) if row['file'] else row['video']
             result = records.try_part(*clear, level['quest_id'], row['part'], video, row['created_at']) if level else 'wrong'
         else: result = records.try_level_clear(*clear, row['level_id'], row['created_at'], exp)
-        if result not in ('wrong', 'already', 'taken'): _review(con, admin, submission_id, 'approved')
+        if result not in ('wrong', 'already', 'taken'):
+            _review(con, admin, submission_id, 'approved')
+            if play:
+                con.execute('INSERT INTO level_references (level_id, challenge, submission_id, start, end, admin_id, admin_name, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+                            (row['level_id'], row['challenge'], submission_id, *play, admin['id'], admin['username'],
+                             datetime.datetime.now().strftime(records.TIME_FORMAT)))
     return result, row['user_id'], tier
 
 

@@ -100,6 +100,26 @@ CREATE TABLE IF NOT EXISTS video_submissions (
     admin_id VARCHAR(255),
     admin_name VARCHAR(255),
     reviewed_at TIMESTAMP
+);''',
+'''
+CREATE TABLE IF NOT EXISTS level_references (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    level_id INT,
+    challenge VARCHAR(255),
+    submission_id INT NOT NULL,
+    start REAL NOT NULL,
+    end REAL NOT NULL,
+    state VARCHAR(255) NOT NULL DEFAULT 'waiting',
+    admin_id VARCHAR(255) NOT NULL,
+    admin_name VARCHAR(255) NOT NULL,
+    created_at TIMESTAMP NOT NULL
+);''',
+'''
+CREATE TABLE IF NOT EXISTS video_checks (
+    submission_id INTEGER PRIMARY KEY,
+    reference_id INT NOT NULL,
+    result TEXT NOT NULL,
+    created_at TIMESTAMP NOT NULL
 );''')
 
 

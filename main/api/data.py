@@ -11,6 +11,10 @@ JSON_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__
 
 COLLAB, EVENT = 1, 2
 
+# 제출(submissions)과 같은 맵의 기준 영상 중 지금 쓰는 것. 새 기준을 만들지 못하면 예전 기준을 계속 쓴다
+CURRENT_REFERENCE = '''SELECT MAX(id) FROM level_references WHERE state = 'ready'
+    AND (level_id = submissions.level_id OR challenge = submissions.challenge)'''
+
 
 def _query(sql, params=()):
     with closing(sqlite3.connect(f'{Path(DB_PATH).as_uri()}?mode=ro', uri=True, timeout=5)) as con:
