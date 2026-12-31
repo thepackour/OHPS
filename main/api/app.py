@@ -1,13 +1,23 @@
 import sqlite3
+import threading
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
-from main.api import admin, data, register, submissions
+from main.api import admin, data, register, submissions, uploads
 
-app = FastAPI(title='OHPS API', docs_url=None, redoc_url=None, openapi_url=None)
+
+@asynccontextmanager
+async def lifespan(app):
+    threading.Thread(target=uploads.clean_every_hour, daemon=True).start()
+    yield
+
+
+app = FastAPI(title='OHPS API', lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
 app.include_router(register.router)
 app.include_router(submissions.router)
+app.include_router(uploads.router)
 app.include_router(admin.router)
 
 app.get('/api/quests')(data.get_quests)

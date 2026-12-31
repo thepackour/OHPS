@@ -126,6 +126,8 @@ Actions > Deploy > Run workflow를 누르거나 `main`에 병합한다. 같은 �
 
 DB, 알림 대기열(`task_queue.json`), 이벤트 퀘스트 정보(`event_quest_info.json`), 점검 여부(`maintenance.json`)는 `ohps-helper-data` 볼륨(`/data`)에 있고 재시작하거나 새로 배포해도 남는다. `docker compose down -v`는 이 볼륨까지 지우므로 쓰지 않는다.
 
+유저가 파일로 낸 영상도 같은 볼륨의 `/data/videos/`에 있다. 한 편에 200MB까지 받고, 검토가 끝나고 7일이 지나면 ohps-api가 지운다. 디스크에 남은 공간이 3GB보다 적어지면 파일을 받지 않는다. 값은 `main/api/uploads.py` 맨 위에서 바꾼다. 남은 공간은 `docker compose exec ohps-api df -h /data`로 본다.
+
 `main/db/json/`의 퀘스트와 레벨은 DB가 비어 있을 때 한 번만 들어간다. 그 뒤에는 파일을 고쳐도 반영되지 않으므로 관리자 페이지에서 수정한다.
 
 PC에서 실행할 때는 저장소의 `data/` 폴더를 쓴다(`OHPS_DATA_DIR`로 변경 가능). 웹사이트는 터미널 두 개에서 API와 함께 실행하고 http://127.0.0.1:8000 을 연다.

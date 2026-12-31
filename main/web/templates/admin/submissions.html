@@ -12,6 +12,7 @@
   'wrong': '승인하거나 거절할 수 없는 입력입니다. 다시 시도해주세요.',
 } %}
 {% macro where(row) %}{% if row.challenge %}챌린지 레벨 {{ row.challenge }}{% else %}{{ row.quest or '없는 퀘스트' }}{% if row.part %} · {{ row.part }}{% endif %}{% endif %}{% endmacro %}
+{% macro file(row) %}/api/admin/submissions/{{ row.id }}/file{% endmacro %}
 {% block main %}
 <div class="title"><p><a href="/admin">관리자 첫 화면</a></p><h1>영상 제출</h1></div>
 {% if result in results %}<p class="result {{ 'wrong' if result in ('already', 'taken', 'reviewed', 'wrong') }}" role="status">{{ results[result] }}</p>{% endif %}
@@ -20,14 +21,19 @@
   {% for row in pending %}
   <article class="card review c-{{ 'red' if row.challenge else 'yellow' if row.part else 'grey' if row.type == 2 else 'green' }}">
     <div class="screen">
+    {% if row.video %}
     <iframe src="https://www.youtube-nocookie.com/embed/{{ row.video_id }}{% if row.start %}?start={{ row.start }}{% endif %}" title="{{ row.username }} {{ row.title }}" loading="lazy" allow="fullscreen; encrypted-media" referrerpolicy="strict-origin-when-cross-origin"></iframe>
+    {% elif row.has_file %}
+    <video src="{{ file(row) }}" controls preload="metadata" aria-label="{{ row.username }} {{ row.title }}"></video>
+    {% else %}<p class="empty">영상 파일이 없습니다.</p>{% endif %}
     {% for box, (x, y, width, height) in row.boxes.items() %}<b class="box {{ box }}" style="left:{{ x }}%;top:{{ y }}%;width:{{ width }}%;height:{{ height }}%"></b>{% endfor %}
     </div>
     <div>
       <h3>{{ row.title or '없는 레벨' }}{% if row.creator %} <small>{{ row.creator }}</small>{% endif %}</h3>
       <p>{{ where(row) }}</p>
-      <p><a href="/admin/users/{{ row.user_id }}">{{ row.username or row.user_id }}</a> · {{ row.created_at }} · <a href="{{ row.video }}" target="_blank" rel="noopener">유튜브에서 보기</a></p>
+      <p><a href="/admin/users/{{ row.user_id }}">{{ row.username or row.user_id }}</a> · {{ row.created_at }} · {% if row.video %}<a href="{{ row.video }}" target="_blank" rel="noopener">유튜브에서 보기</a>{% elif row.has_file %}<a href="{{ file(row) }}" download>파일 내려받기</a>{% endif %}</p>
       {% if row.challenge %}<p>한손 클리어, 엄격 판정, 키뷰어, 손캠</p>{% else %}<p>{{ row.req[0] or '이벤트 퀘스트의 조건' }}, 엄격 판정, 키뷰어, 손캠</p>{% endif %}
+      {% if row.video %}<p class="warn">유튜브 링크라서 싱크를 확인하지 못했습니다.</p>{% endif %}
       {% if row.same_video %}<p class="warn">같은 영상으로 낸 제출이 {{ row.same_video }}개 더 있습니다.</p>{% endif %}
       {% if row.boxes %}<label class="show"><input type="checkbox" checked>유저가 표시한 위치{% for box in row.boxes %}<b class="{{ box }}">{{ names[box][0] }}</b>{% endfor %}</label>{% endif %}
       <form method="post" action="/api/admin/submissions/{{ row.id }}/approve">
@@ -52,10 +58,20 @@
   <ul class="records log">
     {% for row in reviewed %}
     <li><a href="/admin/users/{{ row.user_id }}"><b>{{ row.username or row.user_id }}</b></a>
-      <span><b class="status {{ row.status }}">{{ '승인' if row.status == 'approved' else '거절' }}</b> <a href="{{ row.video }}" target="_blank" rel="noopener">{{ row.title or '없는 레벨' }}</a> · {{ where(row) }}{% if row.status == 'rejected' %}<small>{{ [row.reason[0] if row.reason, row.note]|select|join(' ') }}</small>{% endif %}</span>
+      <span><b class="status {{ row.status }}">{{ '승인' if row.status == 'approved' else '거절' }}</b> {% if row.video or row.has_file %}<a href="{{ row.video or file(row) }}" target="_blank" rel="noopener">{{ row.title or '없는 레벨' }}</a>{% else %}{{ row.title or '없는 레벨' }}{% endif %} · {{ where(row) }}{% if row.status == 'rejected' %}<small>{{ [row.reason[0] if row.reason, row.note]|select|join(' ') }}</small>{% endif %}</span>
       <small>{{ row.admin_name }}<br>{{ row.reviewed_at }}</small></li>
     {% endfor %}
   </ul>
   {% else %}<p class="empty">검토한 영상이 없습니다.</p>{% endif %}
 </section>
+{% endblock %}
+{% block script %}
+<script>
+// 16:9가 아닌 영상도 유저가 표시한 네모와 맞게 한다
+for (const video of document.querySelectorAll('.review video')) {
+  const fit = () => { if (video.videoWidth) video.parentNode.style.aspectRatio = `${video.videoWidth} / ${video.videoHeight}`; };
+  video.addEventListener('loadedmetadata', fit);
+  fit();
+}
+</script>
 {% endblock %}

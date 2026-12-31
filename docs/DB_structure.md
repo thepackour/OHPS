@@ -123,6 +123,11 @@
 - nullable
 ### video : VARCHAR(255)
 - `https://www.youtube.com/watch?v=영상ID` 형식. 시작 시각이 있으면 `&t=초`가 붙는다
+- 파일로 낸 영상이면 빈 문자열
+### file : VARCHAR(255)
+- 파일로 낸 영상의 이름. 실제 파일은 `/data/videos/`에 있다. 앞의 32자는 내용의 해시라서, 같은 파일을 또 내면 같다
+- 검토가 끝나고 7일이 지나면 파일만 지우고 이름은 남긴다. 합작 파트는 진행도를 리셋하거나 파트를 지울 때까지 남긴다
+- nullable
 ### created_at : TIMESTAMP
 - 제출한 시각. 승인하면 클리어의 created_at이 된다
 ### status : VARCHAR(255)

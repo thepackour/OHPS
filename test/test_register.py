@@ -64,13 +64,14 @@ class ApiTest(unittest.TestCase):
             return rows
         finally: con.close()
 
-    def request(self, method, path, form=None, origin='https://ohps.sublumen.xyz'):
+    def request(self, method, path, form=None, origin='https://ohps.sublumen.xyz', body=None):
         """서버를 띄우지 않고 앱을 직접 부른다. 브라우저처럼 쿠키를 기억한다"""
         import asyncio
         path, _, query = path.partition('?')
         headers = [(b'cookie', '; '.join(f'{k}={v}' for k, v in self.cookies.items()).encode())]
         if origin: headers.append((b'origin', origin.encode()))
-        sent, body = [], urllib.parse.urlencode(form or {}).encode()
+        sent = []
+        if body is None: body = urllib.parse.urlencode(form or {}).encode()
 
         async def receive(): return {'type': 'http.request', 'body': body, 'more_body': False}
         async def send(message): sent.append(message)

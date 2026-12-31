@@ -3,6 +3,7 @@
   'submitted': ('성공적으로 제출되었습니다!', 'Successfully submitted!'),
   'already': ('이미 클리어했거나 검토 중인 레벨입니다.', 'You have already cleared this level, or it is under examination.'),
   'taken': ('이미 완료되었거나 검토 중인 파트입니다.', 'This part is already finished or under examination.'),
+  'wrong-file': ('mp4, mov, webm, mkv 영상 파일만 가능합니다.', 'Only mp4, mov, webm and mkv video files are allowed.'),
   'wrong-video': ('유튜브 링크만 가능합니다.', 'Only Youtube link is allowed.'),
   'wrong': ('잘못된 입력입니다. 다시 시도해주세요.', 'Wrong input. Please try again.'),
   'error': ('오류가 발생했습니다. 다시 시도해주세요.', 'An error occurred. Please try again.'),
@@ -20,12 +21,12 @@
       <li>{{ t('한손 클리어 영상만 인정됩니다.', 'Only one-handed clear video is allowed.') }}</li>
       <li>{{ strict }}</li>
       <li>{{ t('제출 영상에는 키뷰어, 손캠이 필요합니다.', 'Submission video must include keyviewer and hand-cam.') }}</li>
-      <li>{{ t('제출은 유튜브 링크만 가능합니다.', 'Only Youtube link is allowed for submission.') }}</li>
+      <li>{{ t('제출은 유튜브 링크나 영상 파일 중 하나로 가능합니다.', 'Submit either a Youtube link or a video file.') }}</li>
     </ol>
   </div>
 </section>
 {% endmacro %}
-{# 링크를 적으면 영상의 한 장면이 나오고, 그 위를 끌어서 키뷰어와 손캠을 네모로 표시한다 #}
+{# 링크를 적거나 파일을 고르면 영상의 한 장면이 나오고, 그 위를 끌어서 키뷰어와 손캠을 네모로 표시한다 #}
 {% macro mark() %}
 <div class="mark" id="mark" hidden>
   <p>{{ t('영상에서 키뷰어와 손캠이 있는 곳을 끌어서 네모로 표시해주세요.', 'Drag on the picture to draw a box around the keyviewer and the hand-cam.') }}</p>
@@ -46,12 +47,19 @@
   </div>
   <p class="warn" role="alert" hidden>{{ t('키뷰어와 손캠을 모두 표시해주세요.', 'Please mark both the keyviewer and the hand-cam.') }}</p>
 </div>
+{% endmacro %}
+{# 위의 칸들을 모두 쓰므로 폼의 끝에 둔다 #}
+{% macro script() %}
 <script>
 {
   const mark = document.getElementById('mark'), form = mark.closest('form'), video = form.elements.video;
   const screen = mark.querySelector('.screen'), img = screen.querySelector('img'), warn = mark.querySelector('.warn');
   const names = ['keyviewer', 'handcam'], boxes = {};
-  let now = names[0], scene = 2, id = null, sizes = [];
+  const ways = form.querySelectorAll('[data-way]'), picker = document.getElementById('file');
+  const player = document.createElement('video');  // 고른 파일에서 장면을 뽑는다. 화면에는 붙이지 않는다
+  player.muted = true;
+  player.preload = 'auto';
+  let now = names[0], scene = 2, id = null, sizes = [], way = 'link', shot = null;
 
   const press = (key, value) => mark.querySelectorAll(`[data-${key}]`).forEach(b => b.setAttribute('aria-pressed', b.dataset[key] === String(value)));
   const choose = name => press('box', now = name);
@@ -68,23 +76,73 @@
 
   // 1, 2, 3은 유튜브가 영상 중간에서 뽑은 장면이라, 유저가 올린 썸네일과 다르게 실제 화면이 나온다
   const load = () => { if (sizes.length) img.src = `https://i.ytimg.com/vi/${id}/${sizes[0]}${scene}.jpg`; else mark.hidden = true; };
-  const show = n => { press('scene', scene = n); sizes = ['maxres', 'sd', 'hq']; load(); };
-  const next = () => { sizes.shift(); load(); };
+  const show = n => {
+    press('scene', scene = n);
+    if (way === 'file') { player.currentTime = Number.isFinite(player.duration) ? player.duration * n / 4 : n; }
+    else { sizes = ['maxres', 'sd', 'hq']; load(); }
+  };
+  const next = () => { if (way === 'link') { sizes.shift(); load(); } };
   img.addEventListener('error', next);
   // 없는 크기를 부르면 120x90짜리 회색 그림이 온다
-  img.addEventListener('load', () => { if (img.naturalWidth <= 120) next(); else mark.hidden = false; });
+  img.addEventListener('load', () => { if (way === 'link' && img.naturalWidth <= 120) next(); else mark.hidden = false; });
+
+  // 파일은 브라우저 안에서만 열어 장면을 뽑는다. 브라우저가 재생하지 못하는 파일은 표시하지 않고 낼 수 있다
+  player.addEventListener('loadedmetadata', () => {
+    if (!player.videoWidth) return;
+    screen.style.aspectRatio = `${player.videoWidth} / ${player.videoHeight}`;
+    show(2);
+  });
+  player.addEventListener('seeked', () => {
+    if (way !== 'file' || !player.videoWidth) return;
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.min(1280, player.videoWidth);
+    canvas.height = canvas.width * player.videoHeight / player.videoWidth;
+    canvas.getContext('2d').drawImage(player, 0, 0, canvas.width, canvas.height);
+    img.src = canvas.toDataURL('image/jpeg', .85);
+  });
+  const reset = () => {
+    mark.hidden = true;
+    warn.hidden = true;
+    names.forEach(name => put(name, null));
+    choose(names[0]);
+  };
+  const open = () => {
+    reset();
+    URL.revokeObjectURL(shot);
+    player.removeAttribute('src');
+    const file = picker.files[0];
+    const big = file && file.size > picker.dataset.mb * 1e6;
+    fail(big ? 'big-file' : null);
+    if (big) picker.value = '';
+    else if (file) player.src = shot = URL.createObjectURL(file);
+  };
+  picker.addEventListener('change', open);
 
   const read = () => {
     const found = video.value.match(/(?:youtu\.be\/|[?&]v=|\/(?:shorts|live|embed)\/)([\w-]{11})(?![\w-])/)?.[1] ?? null;
     if (found === id) return;
     id = found;
-    mark.hidden = true;
-    names.forEach(name => put(name, null));
-    choose(names[0]);
+    reset();
     if (id) show(2);
   };
   video.addEventListener('input', read);
-  read();  // 뒤로 가기로 돌아오면 링크가 남아 있다
+
+  // 링크와 파일 중 고른 것만 보내도록, 고르지 않은 칸은 끈다
+  const errors = form.querySelectorAll('[data-error]');
+  const fail = name => errors.forEach(p => { p.hidden = p.dataset.error !== name; });
+  const use = name => {
+    way = name;
+    ways.forEach(b => b.setAttribute('aria-pressed', b.dataset.way === way));
+    form.querySelectorAll('.way').forEach(el => { el.hidden = !el.classList.contains(way); });
+    video.disabled = way !== 'link';
+    picker.disabled = way !== 'file';
+    fail(null);
+    screen.style.aspectRatio = '';
+    if (way === 'file') open(); else { id = null; reset(); read(); }
+  };
+  ways.forEach(b => b.addEventListener('click', () => use(b.dataset.way)));
+  document.getElementById('ways').hidden = false;
+  use(picker.files.length ? 'file' : 'link');  // 뒤로 가기로 돌아오면 적은 것이 남아 있다
 
   mark.addEventListener('click', e => {
     const { box, scene } = e.target.dataset;
@@ -130,17 +188,69 @@
 
   form.addEventListener('submit', e => {
     const missing = names.find(name => !boxes[name]);
-    if (mark.hidden || !missing) return;  // 장면을 불러오지 못한 영상은 표시하지 않고 낼 수 있다
+    if (mark.hidden || !missing) {  // 장면을 불러오지 못한 영상은 표시하지 않고 낼 수 있다
+      if (way === 'file') { e.preventDefault(); send(picker.files[0]); }
+      return;
+    }
     e.preventDefault();
     choose(missing);
     warn.hidden = false;
     mark.scrollIntoView({ block: 'center' });
   });
+
+  // 파일을 조각으로 나눠 다 올린 뒤에 폼을 보낸다. 끊기면 받은 곳부터 이어서 올린다
+  const progress = form.querySelector('progress'), button = form.querySelector('.send > button');
+  const api = async (url, options) => {
+    const res = await fetch('/api/uploads' + url, options);
+    if (res.status >= 500) throw Error(res.status);
+    return res.ok ? res.json() : { error: 'upload' };
+  };
+  const wait = ms => new Promise(done => setTimeout(done, ms));
+  const leaving = e => e.preventDefault();
+  const upload = async file => {
+    const { id, error } = await api('', { method: 'POST', body: new URLSearchParams({ size: file.size }) });
+    if (error) return { error };
+    let done = 0, failed = 0;
+    while (done < file.size) {
+      try {
+        const answer = await api(`/${id}?offset=${done}`, { method: 'PUT', body: file.slice(done, done + +picker.dataset.chunk) });
+        if (answer.error) return answer;
+        done = answer.size;
+        failed = 0;
+        progress.value = done / file.size;
+      } catch (e) {
+        if (++failed > 6) throw e;
+        await wait(500 * 2 ** failed);
+      }
+    }
+    return { id };
+  };
+  const send = async file => {
+    fail(null);
+    button.disabled = true;
+    ways.forEach(b => { b.disabled = true; });
+    picker.disabled = true;
+    progress.hidden = false;
+    progress.value = 0;
+    addEventListener('beforeunload', leaving);
+    const { id, error } = await upload(file).catch(() => ({ error: 'upload' }));
+    removeEventListener('beforeunload', leaving);
+    if (id) {
+      form.elements.upload.value = id;
+      return form.submit();
+    }
+    progress.hidden = true;
+    button.disabled = picker.disabled = false;
+    ways.forEach(b => { b.disabled = false; });
+    fail(error);
+  };
+  // 제출한 뒤 뒤로 가기로 돌아오면 꺼 둔 단추가 그대로 남아 있다
+  addEventListener('pageshow', e => { if (e.persisted) location.reload(); });
 }
 </script>
 {% endmacro %}
 {# 로그인과 등록을 마쳐야 링크를 적을 수 있다 #}
-{% macro send(mine, to) %}
+{% macro send(mine, to, part=False) %}
 <div class="send">
 {% if not mine %}
   <a class="button discord" href="/api/auth/login?lang={{ lang }}&to={{ to|urlencode }}"><b>{{ t('디스코드로 로그인', 'Login with Discord') }}</b></a>
@@ -148,9 +258,25 @@
   <p>{{ t('서버에 등록된 유저여야 합니다.', 'You should be registered in the server.') }}</p>
   <a class="button" href="{{ base }}/register"><b>{{ t('등록', 'Register') }}</b></a>
 {% else %}
-  <label>{{ t('제출 영상 링크를 적어주세요.', 'Write the video link to submit.') }}<input type="text" name="video" inputmode="url" placeholder="https://youtu.be/" maxlength="255" autocomplete="off" required></label>
+  {# 파일은 스크립트로 나눠 올리므로, 스크립트가 꺼져 있으면 링크만 낼 수 있다 #}
+  <fieldset class="tools ways" id="ways" hidden>
+    <button type="button" data-way="link" aria-pressed="true">{{ t('유튜브 링크', 'Youtube link') }}</button>
+    <button type="button" data-way="file" aria-pressed="false">{{ t('영상 파일', 'Video file') }}</button>
+  </fieldset>
+  <label class="way link">{{ t('제출 영상 링크를 적어주세요.', 'Write the video link to submit.') }}<input type="text" name="video" inputmode="url" placeholder="https://youtu.be/" maxlength="255" autocomplete="off" required></label>
+  <label class="way file" hidden>{{ t('제출 영상 파일을 골라주세요.', 'Choose the video file to submit.') }}<input type="file" id="file" accept="video/*,.mkv" data-mb="{{ mine.limits.mb }}" data-chunk="{{ mine.limits.chunk }}" required disabled>
+    <small>{{ t('%s MB까지 올릴 수 있고, 검토가 끝나고 %s일 뒤에 삭제됩니다.', 'Up to %s MB. The file is deleted %s days after the examination.') % (mine.limits.mb, mine.limits.days) }}{% if part %} {{ t('합작 파트 영상은 완성본이 만들어질 때까지 보관합니다.', 'Part videos are kept until the full video is made.') }}{% endif %}</small></label>
+  <input type="hidden" name="upload">
   {{ mark() }}
+  <progress max="1" value="0" aria-label="{{ t('올리는 중', 'Uploading') }}" hidden></progress>
+  {% for name, ko, en in [
+    ('big-file', '%s MB까지 올릴 수 있습니다.' % mine.limits.mb, 'You can upload up to %s MB.' % mine.limits.mb),
+    ('many-files', '검토 중인 영상 파일이 너무 많습니다. 검토가 끝난 뒤에 올리거나 유튜브 링크로 제출해주세요.', 'Too many of your video files are under examination. Upload it later or submit a Youtube link.'),
+    ('no-space', '지금은 영상 파일을 받을 수 없습니다. 유튜브 링크로 제출해주세요.', 'Video files cannot be received now. Please submit a Youtube link.'),
+    ('upload', '영상 파일을 올리지 못했습니다. 다시 시도해주세요.', 'The video file could not be uploaded. Please try again.'),
+  ] %}<p class="warn" role="alert" data-error="{{ name }}" hidden>{{ t(ko, en) }}</p>{% endfor %}
   <button class="button"><b>{{ t('제출', 'Submit') }}</b></button>
+  {{ script() }}
 {% endif %}
 </div>
 {% endmacro %}
@@ -163,7 +289,7 @@
     <li>
       <span><b>{{ row.title }}</b><small>{% if row.challenge %}Tier {{ row.challenge[0] }}{% else %}{{ row.quest }}{% if row.part %} · {{ row.part }}{% endif %}{% endif %} · {{ row.created_at[:16] }}</small>
         {% if row.status == 'rejected' %}<small class="why">{{ [t(*row.reason) if row.reason and (row.reason[1] != 'Other' or not row.note), row.note]|select|join(' ') }}</small>{% endif %}</span>
-      <a class="chip youtube" href="{{ row.video }}" target="_blank" rel="noopener">Youtube</a>
+      {% if row.video %}<a class="chip youtube" href="{{ row.video }}" target="_blank" rel="noopener">Youtube</a>{% else %}<span class="chip">{{ t('영상 파일', 'Video file') }}</span>{% endif %}
       <b class="status {{ row.status }}">{{ {'pending': t('검토 중', 'Under examination'), 'approved': t('승인', 'Approved'), 'rejected': t('거절', 'Rejected')}[row.status] }}</b>
     </li>
     {% endfor %}

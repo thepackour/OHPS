@@ -1,9 +1,10 @@
 """관리자 API. 관리자 역할이 있는 디스코드 유저만 쓰고, 웹사이트의 /admin이 부른다."""
 import os
+import time
 import urllib.parse
 
 from fastapi import APIRouter, Depends, HTTPException, Request
-from fastapi.responses import RedirectResponse
+from fastapi.responses import FileResponse, RedirectResponse
 
 from main.api import catalog, discord, records, session, submissions
 from main.api.register import MAX_LENGTH, clean_details, read_form
@@ -25,6 +26,18 @@ def require_admin(request: Request):
     if request.method == 'GET': raise HTTPException(status)
     # 폼을 보낸 브라우저에는 JSON 대신 관리자 화면에서 이유를 보여준다
     raise HTTPException(303, headers={'Location': '/admin'})
+
+
+_seen = {}
+
+
+def require_viewer(request: Request):
+    """영상을 재생하면 조각마다 요청이 오므로, 한 번 확인한 관리자는 1분 동안 디스코드에 다시 묻지 않는다"""
+    user = session.read(request, 'user')
+    if user and time.monotonic() - _seen.get(user['id'], float('-inf')) < 60: return user
+    user = require_admin(request)
+    _seen[user['id']] = time.monotonic()
+    return user
 
 
 router = APIRouter(prefix='/api/admin')
@@ -153,6 +166,15 @@ def back_to_submissions(result):
 @router.get('/submissions')
 def get_submissions(admin: dict = Depends(require_admin)):
     return submissions.get_all()
+
+
+@router.get('/submissions/{submission_id}/file')
+def get_submission_file(submission_id: int, admin: dict = Depends(require_viewer)):
+    found = submissions.get_file(submission_id)
+    if not found: raise HTTPException(404)
+    # nginx가 영상을 임시 파일로 쌓아 두지 않게 한다
+    return FileResponse(found[0], media_type=found[1], headers={
+        'X-Accel-Buffering': 'no', 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'private, no-store'})
 
 
 @router.post('/submissions/{submission_id}/approve')
