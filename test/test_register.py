@@ -73,7 +73,12 @@ class ApiTest(unittest.TestCase):
         sent = []
         if body is None: body = urllib.parse.urlencode(form or {}).encode()
 
-        async def receive(): return {'type': 'http.request', 'body': body, 'more_body': False}
+        async def receive():
+            nonlocal body
+            # 본문을 다 준 뒤에는 연결이 끊길 때까지 기다린다. 바로 답하면 파일을 보내는 응답이 끝나지 않는다
+            if body is None: await asyncio.Event().wait()
+            message, body = {'type': 'http.request', 'body': body, 'more_body': False}, None
+            return message
         async def send(message): sent.append(message)
         asyncio.run(self.app({'type': 'http', 'asgi': {'version': '3.0'}, 'http_version': '1.1', 'method': method,
                               'scheme': 'https', 'path': path, 'raw_path': path.encode(), 'root_path': '',
