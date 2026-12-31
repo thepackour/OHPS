@@ -172,6 +172,14 @@ def _add_clear_exp(cur):
             cur.execute(f'ALTER TABLE {table} ADD COLUMN exp INT')
 
 
+def _add_video_boxes(cur):
+    """유저가 영상 화면에 표시한 키뷰어와 손캠의 위치. 열이 생기기 전에 낸 영상에는 없다"""
+    cur.execute('PRAGMA table_info(video_submissions)')
+    columns = [column[1] for column in cur.fetchall()]
+    for box in ('keyviewer', 'handcam'):
+        if box not in columns: cur.execute(f'ALTER TABLE video_submissions ADD COLUMN {box} VARCHAR(255)')
+
+
 def init_db():
     """테이블이 없으면 만들고, 퀘스트가 하나도 없을 때만 기본 데이터를 넣는다. 기존 기록은 지우지 않는다."""
     con = sql.connect(DB_PATH)
@@ -183,6 +191,7 @@ def init_db():
                 cur.execute(query)
             _add_level_urls(cur)
             _add_clear_exp(cur)
+            _add_video_boxes(cur)
             cur.execute('SELECT EXISTS (SELECT 1 FROM quests)')
             if not cur.fetchone()[0]:
                 _add_quests_data(cur)

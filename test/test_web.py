@@ -189,9 +189,11 @@ class WebTest(unittest.TestCase):
                 ('1', 2, NULL, NULL, 'https://www.youtube.com/watch?v=abcdefghijk&t=90', '2026-01-01 12:30:00', 'pending', NULL, NULL),
                 ('1', 9999, NULL, NULL, 'https://www.youtube.com/watch?v=abcdefghijk', '2026-01-01 12:30:00', 'pending', NULL, NULL),
                 ('1', NULL, NULL, '3-1', 'https://www.youtube.com/watch?v=abcdefghijk', '2026-01-01 12:30:00', 'rejected', 'camera', '<i>note');
+            UPDATE video_submissions SET keyviewer = '0.5,70.1,30,29.9', handcam = '70,60,30,40' WHERE level_id = 2;
             """)
             self.addCleanup(self.execute, 'DELETE FROM users; DELETE FROM level_clears; DELETE FROM video_submissions')
             html = self.get('/submit?quest=1')[1]
+            for name in ('keyviewer', 'handcam'): self.assertIn(f'<input type="hidden" name="{name}">', html)
             for level, state in ((1, ' disabled'), (2, ' disabled'), (3, '')):
                 self.assertIn(f'value="level:{level}" required{state}>', html)
             self.assertIn('value="part:7:2-A-1" required>', self.get('/submit?quest=7')[1])
@@ -199,6 +201,8 @@ class WebTest(unittest.TestCase):
             for text in ('value="challenge:3-1" required>', '키뷰어, 손캠이 필요합니다. &lt;i&gt;note'): self.assertIn(text, html)
             html = self.get('/admin/submissions')[1]
             for text in ('embed/abcdefghijk?start=90', '없는 레벨', '&lt;b&gt;x', '같은 영상으로 낸 제출이 2개'): self.assertIn(text, html)
+            self.assertIn('class="box keyviewer" style="left:0.5%;top:70.1%;width:30%;height:29.9%"></b>', html)
+            self.assertEqual(html.count('class="box '), 2)  # 표시하지 않은 제출에는 네모가 없다
             self.assertIn('영상 제출 (2)', self.get('/admin')[1])
 
     def test_level_matches_bot(self):

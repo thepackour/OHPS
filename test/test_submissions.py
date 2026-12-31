@@ -69,6 +69,18 @@ class SubmissionTest(test_admin.AdminTest):
         self.assertEqual(self.query('SELECT user_id, level_id, created_at FROM level_clears'), [('1', 1, '2026-01-01 12:30:00')])
         self.assertEqual([(task['type'], task['user_id']) for task in self.queue], [('level clear', '1')])
 
+    def test_boxes(self):
+        self.login()
+        for wrong in ('x', '1,2,3', '1,2,30,40,5', '-1,2,30,40', '1,2,1.9,40', '1,2,30,1', '70.1,2,30,40', '1,60.1,30,40',
+                      '1.25,2,30,40', '1,2,30,40;color:red', '1,2,30,40\n', '²,2,30,40', 'nan,2,30,40'):
+            self.assertEqual(self.submit('level:1', keyviewer=wrong, handcam='0,0,50,50'), 'wrong', wrong)
+            self.assertEqual(self.submit('level:1', handcam=wrong), 'wrong', wrong)
+        self.assertEqual(self.status(), [])
+        self.assertEqual(self.submit('level:1', keyviewer='0.5,70.1,30,29.9', handcam='70,60,30,40'), 'submitted')
+        self.assertEqual(self.submit('level:2'), 'submitted')  # 장면을 불러오지 못하면 표시하지 않고 낸다
+        rows = json.loads(self.request('GET', '/api/admin/submissions')[1])['pending']
+        self.assertEqual([(row['keyviewer'], row['handcam']) for row in rows], [('0.5,70.1,30,29.9', '70,60,30,40'), (None, None)])
+
     def test_reject_and_submit_again(self):
         self.login()
         self.submit('level:1')
