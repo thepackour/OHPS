@@ -181,7 +181,9 @@ def get_submission_file(submission_id: int, admin: dict = Depends(require_viewer
 def approve(submission_id: int, form: dict = Depends(read_form), admin: dict = Depends(require_admin)):
     exp = number(form['exp']) if 'exp' in form else None  # 이벤트 퀘스트만 보낸다
     if 'exp' in form and exp is None: return back_to_submissions('wrong')
-    result, user_id, tier = submissions.approve(admin, submission_id, exp)
+    try: play = submissions.clean_range(form.get('start', '').strip(), form.get('end', '').strip())
+    except ValueError: return back_to_submissions('wrong-range')
+    result, user_id, tier = submissions.approve(admin, submission_id, exp, play)
     if tier:
         try: discord.set_tier(user_id, tier)
         except (OSError, discord.NotMember) as e:

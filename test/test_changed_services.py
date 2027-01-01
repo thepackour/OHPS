@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from deploy.changed_services import ALL, API, BOT, STATUS, WEB, services_for, services_to_restart
+from deploy.changed_services import ALL, API, BOT, CHECKER, STATUS, WEB, services_for, services_to_restart
 
 ROOT = Path(__file__).resolve().parent.parent
 ENTRY_POINTS = {
@@ -13,6 +13,7 @@ ENTRY_POINTS = {
     API: ('main.api.app',),
     WEB: ('main.web.app',),
     STATUS: ('main.status.app',),
+    CHECKER: ('main.checker.app',),
 }
 
 
@@ -51,9 +52,10 @@ class OwnersTest(unittest.TestCase):
             'main/admin.py': {BOT},
             'main/web/templates/home.html': {WEB},
             'main/db/json/charts.json': {WEB},
-            'main/api/data.py': {API},
-            'main/api/discord.py': {API, STATUS},
+            'main/api/data.py': {API, CHECKER},
+            'main/api/discord.py': {API, STATUS, CHECKER},
             'main/status/images/normal.png': {STATUS},
+            'main/checker/compare.py': {CHECKER},
             'main/db/database.py': set(ALL),
             'main/config.py': set(ALL),
             'main/new_package/new.py': set(ALL),
@@ -115,12 +117,12 @@ class RestartTest(unittest.TestCase):
         """앞선 배포에서 건너뛰거나 실패한 서비스의 변경을 놓치지 않는다."""
         second = self.commit('main/web/app.py')
         self.commit('main/admin.py')
-        running = {BOT: self.first, API: self.first, WEB: self.first, STATUS: second}
+        running = {BOT: self.first, API: self.first, WEB: self.first, STATUS: second, CHECKER: second}
         self.assertEqual(services_to_restart(running), [BOT, WEB])
 
     def test_unknown_version_restarts(self):
         running = {BOT: self.first, API: '0' * 40, WEB: self.first}
-        self.assertEqual(services_to_restart(running), [API, STATUS])
+        self.assertEqual(services_to_restart(running), [API, STATUS, CHECKER])
 
 
 if __name__ == '__main__':

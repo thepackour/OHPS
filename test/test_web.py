@@ -211,6 +211,19 @@ class WebTest(unittest.TestCase):
             os.makedirs(folder, exist_ok=True)
             with open(os.path.join(folder, 'a-b.mp4'), 'wb'): pass
             self.assertRegex(self.get('/admin/submissions')[1], r'<video src="/api/admin/submissions/[0-9]+/file"')
+            self.assertIn('이 맵의 기준 영상이 없어서', self.get('/admin/submissions')[1])
+            self.execute('''
+                INSERT INTO level_references (level_id, submission_id, start, end, state, admin_id, admin_name, created_at) VALUES (2, 1, 0, 60, 'ready', '1', 'boss', '2026-01-02 00:00:00');
+                INSERT INTO video_checks SELECT id, 1, '{}', '' FROM video_submissions WHERE level_id = 2;
+            ''')
+            for result, texts in (({'error': True}, ['영상을 읽지 못해서']),
+                                  ({'cover': 1, 'ended': True, 'gaps': []}, ['class="good">기준 영상과 처음부터 끝까지 일치합니다.']),
+                                  ({'cover': .1, 'ended': False, 'gaps': [[0, 70]]}, ['다른 맵일 수 있습니다']),
+                                  ({'cover': .999, 'ended': False, 'gaps': [[61.5, 70]]},
+                                   ['기준 영상과 99% 일치합니다. 마지막 부분이 다르거나 없습니다.', 'data-seek="61.5">1:01 ~ 1:10<', 'boss님이 2026-01-02'])):
+                self.execute(f"UPDATE video_checks SET result = '{json.dumps(result)}'")
+                html = self.get('/admin/submissions')[1]
+                for text in texts: self.assertIn(text, html)
             html = self.get('/submit?quest=1')[1]
             for text in ('<span class="chip">영상 파일</span>', 'data-mb="200" data-chunk="1000000"', '200 MB까지'): self.assertIn(text, html)
 

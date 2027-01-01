@@ -5,7 +5,7 @@
 import subprocess
 import sys
 
-BOT, API, WEB, STATUS = ALL = ('ohps-bot', 'ohps-api', 'ohps-web', 'ohps-status')
+BOT, API, WEB, STATUS, CHECKER = ALL = ('ohps-bot', 'ohps-api', 'ohps-web', 'ohps-status', 'ohps-checker')
 
 # 이미지나 실행 설정에 들어가는 경로. 나머지(문서, 테스트 등)는 바뀌어도 다시 시작하지 않는다
 DEPLOYED = ('main/', 'requirements.txt', 'Dockerfile', '.dockerignore', 'docker-compose.yml')
@@ -14,9 +14,10 @@ DEPLOYED = ('main/', 'requirements.txt', 'Dockerfile', '.dockerignore', 'docker-
 OWNERS = (
     ('main/web/', {WEB}),
     ('main/db/json/charts.json', {WEB}),
-    ('main/api/__init__.py', {API, STATUS}),
-    ('main/api/discord.py', {API, STATUS}),
-    ('main/api/', {API}),
+    ('main/api/__init__.py', {API, STATUS, CHECKER}),
+    ('main/api/discord.py', {API, STATUS, CHECKER}),
+    ('main/api/', {API, CHECKER}),
+    ('main/checker/', {CHECKER}),
     ('main/status/', {STATUS}),
     ('main/OHPS_helper_ctx.py', {BOT}),
     ('main/admin.py', {BOT}),  # 관리자 도구는 ohps-bot 안에서 실행한다

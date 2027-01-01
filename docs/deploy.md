@@ -2,14 +2,15 @@
 
 `main`에 병합하면 [Deploy 워크플로우](../.github/workflows/deploy.yml)가 이미지를 빌드해 `ghcr.io/thepackour/ohps-helper`에 올리고, SSH로 서버에 접속해 새 이미지로 바뀐 서비스만 다시 시작한다.
 
-sublumen 서버의 하위 서비스로, `~/sublumen/ohps/` 폴더만 쓴다. 네 컨테이너는 같은 이미지에서 실행 명령만 다르다.
+sublumen 서버의 하위 서비스로, `~/sublumen/ohps/` 폴더만 쓴다. 다섯 컨테이너는 같은 이미지에서 실행 명령만 다르다.
 
 | 컨테이너 | 하는 일 | 주소 |
 |---|---|---|
 | `ohps-bot` | 디스코드 봇. DB를 만들고 쓴다 | 없음 |
 | `ohps-api` | DB를 읽어 JSON으로 주고, 디스코드 로그인과 유저 등록, 관리자 페이지의 요청을 처리한다 | `https://ohps.sublumen.xyz/api/` |
 | `ohps-web` | API에서 정보를 받아 화면을 만든다 | `https://ohps.sublumen.xyz` |
-| `ohps-status` | 나머지 셋이 정상인지 1분마다 확인하고 봇 프로필 이미지를 바꾼다 | 없음 |
+| `ohps-status` | 봇, API, 웹사이트가 정상인지 1분마다 확인하고 봇 프로필 이미지를 바꾼다 | 없음 |
+| `ohps-checker` | 파일로 낸 영상을 맵의 기준 영상과 비교한다 | 없음 |
 
 API와 웹사이트는 공용 `web` 네트워크에 붙고, 공용 nginx가 주소를 나눠 준다.
 
@@ -22,13 +23,14 @@ API와 웹사이트는 공용 `web` 네트워크에 붙고, 공용 nginx가 주�
 | 바뀐 파일 | 다시 시작 |
 |---|---|
 | `main/OHPS_helper_ctx.py`, `main/admin.py`, `main/msgformat/` 등 봇 코드 | `ohps-bot` |
-| `main/api/` (`discord.py`는 `ohps-status`도) | `ohps-api` |
+| `main/api/` (`discord.py`는 `ohps-status`도) | `ohps-api`, `ohps-checker` |
 | `main/web/`, `main/db/json/charts.json` | `ohps-web` |
 | `main/status/` | `ohps-status` |
+| `main/checker/` | `ohps-checker` |
 | `main/config.py`, 나머지 `main/db/`, `requirements.txt`, `Dockerfile`, `docker-compose.yml`, 목록에 없는 새 파일 | 전부 |
 | 문서, 테스트, 워크플로우 | 없음 |
 
-멈춰 있거나 어느 커밋인지 알 수 없는 컨테이너도 다시 시작한다. Actions에서 Run workflow로 직접 실행하면 네 서비스를 모두 새 이미지와 `.env`에 맞춘다.
+멈춰 있거나 어느 커밋인지 알 수 없는 컨테이너도 다시 시작한다. Actions에서 Run workflow로 직접 실행하면 모든 서비스를 모두 새 이미지와 `.env`에 맞춘다.
 
 ## 처음 한 번만 할 일
 
@@ -94,6 +96,7 @@ Actions > Deploy > Run workflow를 누르거나 `main`에 병합한다. 같은 �
 | 로그 보기 | `docker compose logs -f --tail 100 ohps-bot` |
 | API, 웹사이트 로그 | `docker compose logs -f --tail 100 ohps-api ohps-web` |
 | 상태 확인 로그 | `docker compose logs -f --tail 100 ohps-status` |
+| 영상 비교 로그 | `docker compose logs -f --tail 100 ohps-checker` |
 | `.env` 수정 후 적용 | `docker compose up -d` |
 | 백업 | `docker compose exec ohps-bot python -c "import sqlite3; sqlite3.connect('/data/ohps.db').backup(sqlite3.connect('/data/backup.db'))"` 후 `docker compose cp ohps-bot:/data/backup.db .` |
 
