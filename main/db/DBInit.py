@@ -126,6 +126,12 @@ CREATE TABLE IF NOT EXISTS hand_checks (
     submission_id INTEGER PRIMARY KEY,
     seen REAL,
     created_at TIMESTAMP NOT NULL
+);''',
+'''
+CREATE TABLE IF NOT EXISTS sync_checks (
+    submission_id INTEGER PRIMARY KEY,
+    result TEXT NOT NULL,
+    created_at TIMESTAMP NOT NULL
 );''')
 
 

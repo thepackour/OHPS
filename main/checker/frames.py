@@ -9,6 +9,7 @@ import numpy as np
 from main.checker.compare import FPS, HEIGHT, WIDTH
 
 MAX_SECONDS = 15 * 60  # 이보다 뒤는 보지 않는다
+MAX_CELLS = 700  # 네모 하나를 이보다 많은 칸으로 나누지 않는다
 TIMEOUT = 20 * 60  # 읽는 데 이보다 오래 걸리면 그만둔다
 
 
@@ -57,3 +58,25 @@ def read_box(path, box, height, seconds, every_frame=False):
             raw = output.read(width * rows * 3)
             if len(raw) < width * rows * 3: raise Unreadable(path)
             yield np.frombuffer(raw, np.uint8).reshape(rows, width, 3)
+
+
+def read_boxes(path, boxes, fps):
+    """영상에서 네모('왼쪽,위,너비,높이', %)마다 밝기만 작게 줄인 장면 (장, 세로, 가로)"""
+    sizes, filters = [], []
+    for i, box in enumerate(boxes):
+        x, y, w, h = (float(n) / 100 for n in box.split(','))
+        small = min(1, (MAX_CELLS / (w * 160 * h * 90)) ** .5)
+        sizes.append((max(2, round(w * 160 * small)), max(2, round(h * 90 * small))))
+        filters.append(f'[a{i}]crop=iw*{w}:ih*{h}:iw*{x}:ih*{y}:exact=1,scale={sizes[i][0]}:{sizes[i][1]}:flags=area')
+    width = max(w for w, h in sizes)
+    graph = f'fps={fps},format=gray,split={len(boxes)}' + ''.join(f'[a{i}]' for i in range(len(boxes))) + ';'
+    graph += ''.join(f'{text},pad={width}:{sizes[i][1]}[b{i}];' for i, text in enumerate(filters))
+    graph += ''.join(f'[b{i}]' for i in range(len(boxes))) + f'vstack=inputs={len(boxes)}'
+    raw = bytearray()
+    with _ffmpeg(path, graph, ('-pix_fmt', 'gray', '-f', 'rawvideo')) as output:
+        while part := output.read(1 << 20): raw += part  # 긴 영상은 커서 한 번도 복사하지 않는다
+    height = sum(h for w, h in sizes)
+    if len(raw) < width * height: raise Unreadable(path)
+    frames = np.frombuffer(raw, np.uint8, len(raw) // (width * height) * width * height).reshape(-1, height, width)
+    tops = np.cumsum([0] + [h for w, h in sizes])
+    return [frames[:, top:top + h, :w] for top, (w, h) in zip(tops, sizes)]

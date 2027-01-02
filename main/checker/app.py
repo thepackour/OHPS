@@ -1,4 +1,4 @@
-"""파일로 낸 영상을 맵의 기준 영상과 비교하고, 손캠에 손이 보이는지 확인한다. CPU와 메모리를 많이 써서 API와 다른 컨테이너에서 실행한다.
+"""파일로 낸 영상을 맵의 기준 영상과 비교하고, 손캠에 손이 보이는지와 키뷰어와 손캠의 싱크가 일정한지 확인한다. CPU와 메모리를 많이 써서 API와 다른 컨테이너에서 실행한다.
 
 기준 영상은 관리자가 승인하면서 고른 클리어 영상이다. 원본이 지워져도 되도록 작은 장면만 references 폴더에 남긴다.
 결과는 관리자에게 보여주기만 하고, 승인과 거절은 관리자가 한다.
@@ -14,6 +14,7 @@ from main.api import data, uploads
 from main.checker.compare import FPS, STEP, WINDOW, compare
 from main.checker.frames import Unreadable, read_frames
 from main.checker.hands import hand_ratio
+from main.checker.sync import check_sync
 
 CHECK_SECONDS = 10
 
@@ -92,9 +93,27 @@ def check_hands():
     return True
 
 
+def check_syncs():
+    """키뷰어와 손캠의 싱크를 아직 확인하지 않은 제출 하나를 확인한다. 확인할 것이 없으면 False"""
+    rows = data._query('''
+        SELECT id, file, keyviewer, handcam FROM video_submissions
+        WHERE status = 'pending' AND file IS NOT NULL AND keyviewer IS NOT NULL AND handcam IS NOT NULL
+              AND id NOT IN (SELECT submission_id FROM sync_checks)
+        ORDER BY id LIMIT 1
+    ''')
+    if not rows: return False
+    row = rows[0]
+    path = uploads.path_of(row['file'])
+    try: result = check_sync(path, row['keyviewer'], row['handcam']) if path else {'error': True}
+    except Unreadable: result = {'error': True}
+    data._save('INSERT OR REPLACE INTO sync_checks (submission_id, result, created_at) VALUES (?, ?, ?)',
+               (row['id'], json.dumps(result), datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S')))
+    return True
+
+
 def main():
     while True:
-        try: worked = make_reference() or check_hands() or check_submission()
+        try: worked = make_reference() or check_hands() or check_submission() or check_syncs()
         except Exception as e:  # 봇이 DB를 만들기 전이거나 DB를 잠시 읽지 못할 때
             print(f'영상을 확인하지 못함: {e!r}')
             worked = False
