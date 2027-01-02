@@ -232,6 +232,16 @@ class WebTest(unittest.TestCase):
                                ('0.18', 'class="good">손캠에 손이 보입니다.')):
                 self.execute(f"INSERT OR REPLACE INTO hand_checks SELECT id, {seen}, '' FROM video_submissions WHERE level_id = 2")
                 self.assertIn(text, self.get('/admin/submissions')[1])
+            self.assertIn('싱크를 확인하는 중입니다.', self.get('/admin/submissions')[1])
+            for result, texts in (({'error': True}, ['class="warn">영상이 너무 짧거나 읽을 수 없어서']),
+                                  ({'match': .1, 'moved': []}, ['class="warn">손캠의 움직임이 키뷰어와 맞지 않습니다.']),
+                                  ({'match': .8, 'moved': []}, ['class="good">손캠이 키뷰어와 같이 움직이고,']),
+                                  ({'match': .8, 'moved': [[61.5, 90]]}, ['class="warn">키뷰어와 손캠의 싱크가 중간에', 'data-seek="61.5">1:01 ~ 1:30<'])):
+                self.execute(f"INSERT OR REPLACE INTO sync_checks SELECT id, '{json.dumps(result)}', '' FROM video_submissions WHERE level_id = 2")
+                html = self.get('/admin/submissions')[1]
+                for text in texts: self.assertIn(text, html)
+            self.execute('UPDATE video_submissions SET keyviewer = NULL WHERE level_id = 2')
+            self.assertIn('위치를 모두 표시하지 않아서', self.get('/admin/submissions')[1])
             html = self.get('/submit?quest=1')[1]
             for text in ('<span class="chip">영상 파일</span>', 'data-mb="200" data-chunk="1000000"', '200 MB까지'): self.assertIn(text, html)
 

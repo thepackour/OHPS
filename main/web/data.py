@@ -27,6 +27,7 @@ REASONS = {
 
 # 유저가 영상 화면에 표시한 곳
 HANDS = .18  # 손캠에서 손이 보인 장면이 이보다 적으면 손이 없는 것으로 본다
+SAME_KEYS = .35  # 손캠의 움직임으로 키뷰어를 맞힌 정도가 이보다 적으면 서로 다른 화면으로 본다
 OTHER_MAP = .3  # 기준 영상과 일치하는 구간이 이보다 적으면 다른 맵으로 본다
 BOXES = {'keyviewer': ('키뷰어', 'Keyviewer'), 'handcam': ('손캠', 'Hand-cam')}
 
@@ -183,11 +184,25 @@ def _describe_hands(row):
     return {'text': '손캠에 손이 보입니다.', 'kind': 'good'}
 
 
+def _describe_sync(row):
+    """키뷰어와 손캠의 싱크를 확인한 결과 {'text', 'kind', 'moved'}. 파일로 낸 제출이 아니면 None"""
+    if not row['has_file']: return None
+    if not row['keyviewer'] or not row['handcam']:
+        return {'text': '유저가 키뷰어와 손캠 위치를 모두 표시하지 않아서 싱크를 확인하지 못했습니다.', 'kind': 'note'}
+    sync = row['sync']
+    if not sync: return {'text': '키뷰어와 손캠의 싱크를 확인하는 중입니다.', 'kind': 'note'}
+    if sync.get('error'): return {'text': '영상이 너무 짧거나 읽을 수 없어서 키뷰어와 손캠의 싱크를 확인하지 못했습니다.', 'kind': 'warn'}
+    if sync['match'] < SAME_KEYS: return {'text': '손캠의 움직임이 키뷰어와 맞지 않습니다. 같은 플레이인지 확인해 주세요.', 'kind': 'warn'}
+    if not sync['moved']: return {'text': '손캠이 키뷰어와 같이 움직이고, 싱크가 달라진 곳을 찾지 못했습니다.', 'kind': 'good'}
+    return {'text': '키뷰어와 손캠의 싱크가 중간에 달라진 것 같습니다. 이 구간을 확인해 주세요.', 'kind': 'warn',
+            'moved': [(start, f'{_clock(start)} ~ {_clock(end)}') for start, end in sync['moved']]}
+
+
 def get_admin_submissions(cookie):
     found = _get('/admin/submissions', {'Cookie': cookie or ''})
     for row in found['pending']:
         row['req'] = COLLAB_REQUIREMENT if row['part'] else REQUIREMENTS.get(row['req'], ('', ''))
-        row['checked'], row['hands_checked'] = _describe_check(row), _describe_hands(row)
+        row['checked'], row['hands_checked'], row['sync_checked'] = _describe_check(row), _describe_hands(row), _describe_sync(row)
     return {**{key: [_with_names(row) for row in rows] for key, rows in found.items()}, 'reasons': REASONS, 'names': BOXES}
 
 

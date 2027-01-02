@@ -7,7 +7,7 @@ import unittest
 import imageio_ffmpeg
 import numpy as np
 
-from main.checker import app, frames, hands
+from main.checker import app, frames, hands, sync
 from main.checker.compare import FPS, HEIGHT, STEP, WIDTH, compare
 from test import test_submissions
 
@@ -32,6 +32,63 @@ def draw_hand():
         inside = np.maximum(inside, radius - np.hypot(x - ax - part * (bx - ax), y - ay - part * (by - ay)))
     light = .55 + .45 * np.sqrt(np.clip(inside / 22, 0, 1))
     return np.where(inside[..., None] > 0, np.array([224, 172, 140]) * light[..., None], 60).astype(np.uint8)
+
+
+def make_keys(seed, seconds, fps, delay=lambda time: 0):
+    """같은 키 네 개를 누르는 가짜 키뷰어와 손캠 (장, 세로, 가로). 손캠은 delay초 늦다"""
+    rng = np.random.default_rng(seed)
+    beats = np.cumsum(rng.uniform(.12, .5, seconds * 9))
+    keys = rng.integers(0, 4, len(beats))
+    times = np.arange(seconds * fps) / fps
+    late = times - np.array([delay(time) for time in times])
+    def pressed(at, width):  # 키마다 누른 정도
+        last = np.searchsorted(beats, at, 'right') - 1
+        since = np.where(last < 0, 9, at - beats[last])
+        return np.where(keys[last][:, None] == np.arange(4), np.clip(1 - since / width, 0, 1)[:, None], 0)
+    viewer = np.full((len(times), 10, 40), 30.)
+    hand = rng.normal(100, 3, (len(times), 24, 40))
+    for key, (press, move) in enumerate(zip((pressed(times, .1) > 0).T, pressed(late, .15).T)):
+        viewer[:, 2:8, key * 10 + 1:key * 10 + 9] += 200 * press[:, None, None]
+        hand[:, 6 + key:18, key * 10 + 2:key * 10 + 8] += 60 * move[:, None, None]
+    return viewer.astype(np.uint8), hand.astype(np.uint8)
+
+
+class SyncTest(unittest.TestCase):
+    def check(self, seconds=60, **options): return sync.compare_motion(*make_keys(1, seconds, sync.FPS, **options))
+
+    def test_constant_delay(self):
+        for late in (0, .4, -.4):
+            result = self.check(delay=lambda time: late)
+            self.assertGreater(result['match'], .5)
+            self.assertEqual(result['moved'], [])
+
+    def test_delay_changes(self):
+        for late in (.1, -.1, .5):
+            result = self.check(delay=lambda time: late * (time > 30))
+            self.assertGreater(result['match'], .5)
+            # 어느 쪽이 맞는지는 알 수 없으므로, 바뀐 곳이 구간의 처음이나 끝이 된다
+            self.assertEqual(len(result['moved']), 1)
+            self.assertTrue(any(abs(edge - 30) <= 11 for edge in result['moved'][0]), result)
+        json.dumps(result)
+
+    def test_other_hands(self):
+        viewer, hand = make_keys(1, 60, sync.FPS)[0], make_keys(2, 60, sync.FPS)[1]
+        self.assertLess(sync.compare_motion(viewer, hand)['match'], .2)
+        self.assertLess(sync.compare_motion(viewer, np.full_like(hand, 50))['match'], .2)  # 멈춘 화면
+        self.assertLess(sync.compare_motion(np.full_like(viewer, 50), hand)['match'], .2)
+
+    def test_overlap_is_hidden(self):
+        def hidden(*boxes):
+            videos = [np.ones((2, 10, 20), np.uint8) for _ in range(2)]
+            sync.hide_overlap(videos, boxes)
+            return [round(1 - video.mean(), 2) for video in videos]
+        self.assertEqual(hidden('0,0,20,20', '0,20,20,20'), [0, 0])
+        self.assertEqual(hidden('0,0,20,20', '0,15,20,20'), [.3, .3])  # 반 칸에 걸쳐 있으면 그 칸도 가린다
+        self.assertEqual(hidden('0,0,10,10', '0,0,50,50'), [0, .04])  # 손캠 네모 안에 키뷰어가 들어 있음
+        self.assertEqual(hidden('0,0,10,10', '0,0,10,10'), [1, 1])
+
+    def test_too_short(self):
+        with self.assertRaises(frames.Unreadable): self.check(seconds=40)
 
 
 class CompareTest(unittest.TestCase):
@@ -76,7 +133,7 @@ class CompareTest(unittest.TestCase):
 class CheckerTest(test_submissions.SubmissionTest):
     def setUp(self):
         super().setUp()
-        for table in ('level_references', 'video_checks', 'hand_checks'): self.query(f'DELETE FROM {table}')
+        for table in ('level_references', 'video_checks', 'hand_checks', 'sync_checks'): self.query(f'DELETE FROM {table}')
         self.addCleanup(shutil.rmtree, os.path.join(os.path.dirname(self.db_path), 'references'), True)
         self.login()
 
@@ -154,6 +211,30 @@ class CheckerTest(test_submissions.SubmissionTest):
         self.assertTrue(app.check_hands())
         self.assertFalse(app.check_hands())
         self.assertEqual(self.pending()[0]['hands'], {'seen': None})
+
+    def test_sync(self):
+        viewer, hand = make_keys(1, 60, 30)
+        scene = np.zeros((len(viewer), 90, 160, 3), np.uint8)
+        scene[:, 80:90, :40], scene[:, 60:84, 100:140] = viewer[..., None], hand[..., None]
+        path = self.video(scene, '-preset', 'ultrafast', '-r', '30')
+        boxes = {'keyviewer': '0,88.9,25,11.1', 'handcam': '62.5,66.7,25,26.7'}
+        for level, form in (('1', boxes), ('2', {**boxes, 'handcam': '0,0,30,40'}), ('3', {'handcam': boxes['handcam']})):
+            self.send(path, f'level:{level}', **form)
+        self.assertIsNone(self.pending()[0]['sync'])
+        self.assertTrue(app.check_syncs())
+        self.assertTrue(app.check_syncs())
+        self.assertFalse(app.check_syncs())  # 둘 다 표시하지 않은 제출은 확인하지 않는다
+        good, empty, missing = [row['sync'] for row in self.pending()]
+        self.assertGreater(good['match'], .5)
+        self.assertEqual(good['moved'], [])
+        self.assertLess(empty['match'], .2)
+        self.assertIsNone(missing)
+
+    def test_sync_in_unreadable_video(self):
+        self.send(test_submissions.MP4, keyviewer='0,80,25,20', handcam='50,50,45,50')
+        self.assertTrue(app.check_syncs())
+        self.assertFalse(app.check_syncs())
+        self.assertEqual(self.pending()[0]['sync'], {'error': True})
 
     def test_only_files_become_reference(self):
         self.submit('level:1')

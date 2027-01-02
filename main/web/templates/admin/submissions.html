@@ -37,6 +37,7 @@
       {% if row.video %}<p class="warn">유튜브 링크라서 싱크, 0~100% 통과, 손캠을 확인하지 못했습니다.</p>{% endif %}
       {% if row.checked %}<p class="{{ 'good' if row.checked.good else 'warn' if row.check else 'note' }}">{{ row.checked.text }}{% for start, times in row.checked.gaps %} <button type="button" data-seek="{{ start }}">{{ times }}</button>{% endfor %}</p>{% endif %}
       {% if row.hands_checked %}<p class="{{ row.hands_checked.kind }}">{{ row.hands_checked.text }}</p>{% endif %}
+      {% if row.sync_checked %}<p class="{{ row.sync_checked.kind }}">{{ row.sync_checked.text }}{% for start, times in row.sync_checked.moved %} <button type="button" data-seek="{{ start }}">{{ times }}</button>{% endfor %}</p>{% endif %}
       {% if row.same_video %}<p class="warn">같은 영상으로 낸 제출이 {{ row.same_video }}개 더 있습니다.</p>{% endif %}
       {% if row.boxes %}<label class="show"><input type="checkbox" checked>유저가 표시한 위치{% for box in row.boxes %}<b class="{{ box }}">{{ names[box][0] }}</b>{% endfor %}</label>{% endif %}
       <form method="post" action="/api/admin/submissions/{{ row.id }}/approve">

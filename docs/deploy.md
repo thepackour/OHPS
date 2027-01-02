@@ -10,7 +10,7 @@ sublumen 서버의 하위 서비스로, `~/sublumen/ohps/` 폴더만 쓴다. 다
 | `ohps-api` | DB를 읽어 JSON으로 주고, 디스코드 로그인과 유저 등록, 관리자 페이지의 요청을 처리한다 | `https://ohps.sublumen.xyz/api/` |
 | `ohps-web` | API에서 정보를 받아 화면을 만든다 | `https://ohps.sublumen.xyz` |
 | `ohps-status` | 봇, API, 웹사이트가 정상인지 1분마다 확인하고 봇 프로필 이미지를 바꾼다 | 없음 |
-| `ohps-checker` | 파일로 낸 영상을 맵의 기준 영상과 비교하고, 손캠에 손이 보이는지 확인한다 | 없음 |
+| `ohps-checker` | 파일로 낸 영상을 맵의 기준 영상과 비교하고, 손캠에 손이 보이는지와 키뷰어와 손캠의 싱크가 일정한지 확인한다 | 없음 |
 
 API와 웹사이트는 공용 `web` 네트워크에 붙고, 공용 nginx가 주소를 나눠 준다.
 

@@ -190,3 +190,11 @@
 ### seen : REAL
 - 손이 보인 장면의 비율 (0~1). 영상을 읽지 못했으면 비어 있다
 ### created_at : TIMESTAMP
+
+# sync_checks
+검토 중인 제출의 키뷰어와 손캠이 같이 움직이는지, 싱크가 일정한지 확인한 결과. 파일로 냈고 두 위치를 모두 표시한 제출만 있다
+### submission_id : INT
+- PK
+### result : TEXT
+- JSON. `match`(손캠의 움직임으로 키뷰어를 맞힌 정도, 0~1), `moved`(싱크가 다른 구간, 초). 영상을 읽지 못했거나 45초보다 짧으면 `error`
+### created_at : TIMESTAMP
