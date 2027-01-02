@@ -34,8 +34,9 @@
       <p>{{ where(row) }}</p>
       <p><a href="/admin/users/{{ row.user_id }}">{{ row.username or row.user_id }}</a> · {{ row.created_at }} · {% if row.video %}<a href="{{ row.video }}" target="_blank" rel="noopener">유튜브에서 보기</a>{% elif row.has_file %}<a href="{{ file(row) }}" download>파일 내려받기</a>{% endif %}</p>
       {% if row.challenge %}<p>한손 클리어, 엄격 판정, 키뷰어, 손캠</p>{% else %}<p>{{ row.req[0] or '이벤트 퀘스트의 조건' }}, 엄격 판정, 키뷰어, 손캠</p>{% endif %}
-      {% if row.video %}<p class="warn">유튜브 링크라서 싱크와 0~100% 통과를 확인하지 못했습니다.</p>{% endif %}
+      {% if row.video %}<p class="warn">유튜브 링크라서 싱크, 0~100% 통과, 손캠을 확인하지 못했습니다.</p>{% endif %}
       {% if row.checked %}<p class="{{ 'good' if row.checked.good else 'warn' if row.check else 'note' }}">{{ row.checked.text }}{% for start, times in row.checked.gaps %} <button type="button" data-seek="{{ start }}">{{ times }}</button>{% endfor %}</p>{% endif %}
+      {% if row.hands_checked %}<p class="{{ row.hands_checked.kind }}">{{ row.hands_checked.text }}</p>{% endif %}
       {% if row.same_video %}<p class="warn">같은 영상으로 낸 제출이 {{ row.same_video }}개 더 있습니다.</p>{% endif %}
       {% if row.boxes %}<label class="show"><input type="checkbox" checked>유저가 표시한 위치{% for box in row.boxes %}<b class="{{ box }}">{{ names[box][0] }}</b>{% endfor %}</label>{% endif %}
       <form method="post" action="/api/admin/submissions/{{ row.id }}/approve">

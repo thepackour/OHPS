@@ -182,3 +182,11 @@
 ### result : TEXT
 - JSON. `cover`(일치하는 비율, 0~1), `gaps`(다른 구간, 제출 영상의 초), `ended`(마지막까지 이어졌는지), `offset`(기준의 시작과 만나는 시각). 영상을 읽지 못했으면 `error`
 ### created_at : TIMESTAMP
+
+# hand_checks
+검토 중인 제출의 손캠에 손이 보이는지 확인한 결과. 파일로 냈고 손캠 위치를 표시한 제출만 있다
+### submission_id : INT
+- PK
+### seen : REAL
+- 손이 보인 장면의 비율 (0~1). 영상을 읽지 못했으면 비어 있다
+### created_at : TIMESTAMP

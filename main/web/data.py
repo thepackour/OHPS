@@ -26,6 +26,7 @@ REASONS = {
 }
 
 # 유저가 영상 화면에 표시한 곳
+HANDS = .18  # 손캠에서 손이 보인 장면이 이보다 적으면 손이 없는 것으로 본다
 OTHER_MAP = .3  # 기준 영상과 일치하는 구간이 이보다 적으면 다른 맵으로 본다
 BOXES = {'keyviewer': ('키뷰어', 'Keyviewer'), 'handcam': ('손캠', 'Hand-cam')}
 
@@ -171,11 +172,22 @@ def _describe_check(row):
     return {'text': text, 'gaps': [(start, f'{_clock(start)} ~ {_clock(end)}') for start, end in check['gaps']]}
 
 
+def _describe_hands(row):
+    """손캠에 손이 보이는지 확인한 결과 {'text', 'kind'}. 파일로 낸 제출이 아니면 None"""
+    if not row['has_file']: return None
+    if not row['handcam']: return {'text': '유저가 손캠 위치를 표시하지 않아서 손이 보이는지 확인하지 못했습니다.', 'kind': 'note'}
+    if not row['hands']: return {'text': '손캠에 손이 보이는지 확인하는 중입니다.', 'kind': 'note'}
+    seen = row['hands']['seen']
+    if seen is None: return {'text': '영상을 읽지 못해서 손캠을 확인하지 못했습니다.', 'kind': 'warn'}
+    if seen < HANDS: return {'text': f'손캠에서 손을 찾지 못했습니다. 손이 보인 장면은 {int(seen * 100)}%입니다.', 'kind': 'warn'}
+    return {'text': '손캠에 손이 보입니다.', 'kind': 'good'}
+
+
 def get_admin_submissions(cookie):
     found = _get('/admin/submissions', {'Cookie': cookie or ''})
     for row in found['pending']:
         row['req'] = COLLAB_REQUIREMENT if row['part'] else REQUIREMENTS.get(row['req'], ('', ''))
-        row['checked'] = _describe_check(row)
+        row['checked'], row['hands_checked'] = _describe_check(row), _describe_hands(row)
     return {**{key: [_with_names(row) for row in rows] for key, rows in found.items()}, 'reasons': REASONS, 'names': BOXES}
 
 

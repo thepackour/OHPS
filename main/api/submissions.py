@@ -179,6 +179,7 @@ def get_all():
     def key(row): return row['file'].split('-')[0] if row['file'] else row['video'].split('&')[0]
     for row in data._query('SELECT id, video, file FROM video_submissions'): videos.setdefault(key(row), []).append(row['id'])
     checks = {row['submission_id']: row for row in data._query('SELECT * FROM video_checks')}
+    hands = {row['submission_id']: {'seen': row['seen']} for row in data._query('SELECT * FROM hand_checks')}
     current = {row['id']: row['reference_id'] for row in data._query(
         f"SELECT id, ({data.CURRENT_REFERENCE}) AS reference_id FROM video_submissions AS submissions WHERE status = 'pending'")}
     references = data._query('SELECT id, level_id, challenge, state, admin_name, created_at FROM level_references ORDER BY id')
@@ -188,6 +189,7 @@ def get_all():
                     if (reference['level_id'], reference['challenge']) == (row['level_id'], row['challenge'])]
         row['reference'] = next((reference for reference in same_map if reference['id'] == current[row['id']]), None)
         row['new_reference'] = same_map[-1]['state'] if same_map and same_map[-1] is not row['reference'] else None
+        row['hands'] = hands.get(row['id'])
         check = checks.get(row['id'])
         # 기준이 바뀌었으면 예전 결과는 보여주지 않는다
         row['check'] = json.loads(check['result']) if check and check['reference_id'] == current[row['id']] else None

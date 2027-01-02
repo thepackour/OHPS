@@ -224,6 +224,14 @@ class WebTest(unittest.TestCase):
                 self.execute(f"UPDATE video_checks SET result = '{json.dumps(result)}'")
                 html = self.get('/admin/submissions')[1]
                 for text in texts: self.assertIn(text, html)
+            self.execute('UPDATE video_submissions SET handcam = NULL WHERE level_id = 2')
+            self.assertIn('손캠 위치를 표시하지 않아서', self.get('/admin/submissions')[1])
+            self.execute("UPDATE video_submissions SET handcam = '0,80,24,20' WHERE level_id = 2")
+            self.assertIn('손이 보이는지 확인하는 중입니다.', self.get('/admin/submissions')[1])
+            for seen, text in (('NULL', 'class="warn">영상을 읽지 못해서 손캠을'), ('0.179', 'class="warn">손캠에서 손을 찾지 못했습니다. 손이 보인 장면은 17%'),
+                               ('0.18', 'class="good">손캠에 손이 보입니다.')):
+                self.execute(f"INSERT OR REPLACE INTO hand_checks SELECT id, {seen}, '' FROM video_submissions WHERE level_id = 2")
+                self.assertIn(text, self.get('/admin/submissions')[1])
             html = self.get('/submit?quest=1')[1]
             for text in ('<span class="chip">영상 파일</span>', 'data-mb="200" data-chunk="1000000"', '200 MB까지'): self.assertIn(text, html)
 
