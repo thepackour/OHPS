@@ -7,7 +7,7 @@ import unittest
 import imageio_ffmpeg
 import numpy as np
 
-from main.checker import app, frames
+from main.checker import app, frames, hands
 from main.checker.compare import FPS, HEIGHT, STEP, WIDTH, compare
 from test import test_submissions
 
@@ -20,6 +20,18 @@ def make_play(seed, seconds=LENGTH):
     times = np.arange(seconds * FPS) / FPS
     part = (times % 1)[:, None, None, None]
     return (keys[times.astype(int)] * (1 - part) + keys[times.astype(int) + 1] * part).astype(np.uint8)
+
+
+def draw_hand():
+    """손캠 크기의 그림에 살색 손바닥과 손가락 다섯 개"""
+    y, x = np.mgrid[:hands.HEIGHT, :680]
+    inside = np.full(x.shape, -1e9)
+    for ax, ay, bx, by, radius in ((340, 384, 340, 262, 48), (305, 250, 285, 110, 16), (335, 240, 333, 85, 17), (367, 245, 380, 105, 16),
+                                   (395, 262, 425, 150, 13), (300, 310, 222, 235, 18), (312, 262, 385, 268, 26)):
+        part = np.clip(((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / ((bx - ax) ** 2 + (by - ay) ** 2), 0, 1)
+        inside = np.maximum(inside, radius - np.hypot(x - ax - part * (bx - ax), y - ay - part * (by - ay)))
+    light = .55 + .45 * np.sqrt(np.clip(inside / 22, 0, 1))
+    return np.where(inside[..., None] > 0, np.array([224, 172, 140]) * light[..., None], 60).astype(np.uint8)
 
 
 class CompareTest(unittest.TestCase):
@@ -64,19 +76,20 @@ class CompareTest(unittest.TestCase):
 class CheckerTest(test_submissions.SubmissionTest):
     def setUp(self):
         super().setUp()
-        for table in ('level_references', 'video_checks'): self.query(f'DELETE FROM {table}')
+        for table in ('level_references', 'video_checks', 'hand_checks'): self.query(f'DELETE FROM {table}')
         self.addCleanup(shutil.rmtree, os.path.join(os.path.dirname(self.db_path), 'references'), True)
         self.login()
 
-    def video(self, play):
+    def video(self, play, *options):
         """플레이를 실제 영상 파일로 만든 내용"""
+        height, width = play.shape[1:3]
         path = os.path.join(os.path.dirname(self.db_path), 'made.mp4')
-        subprocess.run([imageio_ffmpeg.get_ffmpeg_exe(), '-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'bgr24', '-s', f'{WIDTH}x{HEIGHT}',
-                        '-r', str(FPS), '-i', '-', '-vf', 'scale=320:180:flags=neighbor', '-pix_fmt', 'yuv420p', path], input=play.tobytes(), check=True)
+        subprocess.run([imageio_ffmpeg.get_ffmpeg_exe(), '-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'bgr24', '-s', f'{width}x{height}',
+                        '-r', str(FPS), '-i', '-', '-vf', 'scale=320:180:flags=neighbor', '-pix_fmt', 'yuv420p', *options, path], input=play.tobytes(), check=True)
         with open(path, 'rb') as f: return f.read()
 
-    def send(self, content, target='level:1'):
-        self.assertEqual(self.submit(target, '', upload=self.upload(content)), 'submitted')
+    def send(self, content, target='level:1', **form):
+        self.assertEqual(self.submit(target, '', upload=self.upload(content), **form), 'submitted')
 
     def pending(self): return json.loads(self.request('GET', '/api/admin/submissions')[1])['pending']
     def work(self): return app.make_reference() or app.check_submission()
@@ -121,6 +134,26 @@ class CheckerTest(test_submissions.SubmissionTest):
         self.assertTrue(self.work())
         self.assertFalse(self.work())  # 같은 파일을 계속 다시 읽지 않는다
         self.assertEqual(self.pending()[0]['check'], {'error': True})
+
+    def test_hands(self):
+        # 화면 오른쪽 아래에만 손이 있는 영상. 나머지 화면에는 손이 없다
+        scene = np.full((720, 1280, 3), 60, np.uint8)
+        scene[336:, 600:] = draw_hand()[:, :, ::-1]
+        # 키프레임이 하나뿐이어도 확인한다
+        video = self.video(np.repeat(scene[None, ::2, ::2], 31 * FPS, 0), '-vf', 'null', '-g', '9999', '-preset', 'ultrafast')
+        for level, form in (('1', {'handcam': '50,50,45,50'}), ('2', {'handcam': '0,0,30,40'}), ('3', {})):
+            self.send(video, f'level:{level}', **form)
+        self.assertIsNone(self.pending()[0]['hands'])
+        self.assertTrue(app.check_hands())
+        self.assertTrue(app.check_hands())
+        self.assertFalse(app.check_hands())  # 손캠을 표시하지 않은 제출은 확인하지 않는다
+        self.assertEqual([row['hands'] for row in self.pending()], [{'seen': 1}, {'seen': 0}, None])
+
+    def test_hands_in_unreadable_video(self):
+        self.send(test_submissions.MP4, handcam='50,50,45,50')
+        self.assertTrue(app.check_hands())
+        self.assertFalse(app.check_hands())
+        self.assertEqual(self.pending()[0]['hands'], {'seen': None})
 
     def test_only_files_become_reference(self):
         self.submit('level:1')

@@ -52,7 +52,7 @@ services:
     volumes:
       - data:/data
 
-  # 파일로 낸 영상을 기준 영상과 비교한다. 다른 서비스가 바쁘면 CPU를 양보한다
+  # 파일로 낸 영상을 기준 영상과 비교하고 손캠을 확인한다. 다른 서비스가 바쁘면 CPU를 양보한다
   ohps-checker:
     <<: *common
     container_name: ohps-checker

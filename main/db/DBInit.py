@@ -120,6 +120,12 @@ CREATE TABLE IF NOT EXISTS video_checks (
     reference_id INT NOT NULL,
     result TEXT NOT NULL,
     created_at TIMESTAMP NOT NULL
+);''',
+'''
+CREATE TABLE IF NOT EXISTS hand_checks (
+    submission_id INTEGER PRIMARY KEY,
+    seen REAL,
+    created_at TIMESTAMP NOT NULL
 );''')
 
 
